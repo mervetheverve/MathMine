@@ -9,6 +9,7 @@ class Slot:
     label: str
     target: int
     filled: bool = False
+    credited: bool = False
 
 
 class Blueprint:
@@ -18,6 +19,20 @@ class Blueprint:
         self.bp_id = bp_id
         self.name = name
         self.slots = [Slot(s['label'], s['target']) for s in slots_data]
+
+        self.misses = 0
+
+    def miss(self):
+        """Allow a first miss, then undo at most two parts of this blueprint."""
+        self.misses += 1
+        if self.misses < 2 or sum(s.credited and not s.filled for s in self.slots) >= 2:
+            return False
+        for slot in reversed(self.slots):
+            if slot.filled:
+                slot.filled = False
+                slot.credited = True
+                return True
+        return False
 
     def fill_slot(self, value):
         """Try to fill the first unfilled slot matching the value.
@@ -43,14 +58,18 @@ class Blueprint:
         return all(s.filled for s in self.slots)
 
     def reset(self):
+        self.misses = 0
         for slot in self.slots:
             slot.filled = False
+            slot.credited = False
 
     def serialize(self):
         return {
             'id': self.bp_id,
             'name': self.name,
-            'slots': [{'label': s.label, 'target': s.target, 'filled': s.filled}
+            'misses': self.misses,
+            'slots': [{'label': s.label, 'target': s.target, 'filled': s.filled,
+                       'credited': s.credited or s.filled}
                       for s in self.slots],
         }
 
@@ -59,8 +78,10 @@ class Blueprint:
         bp = cls(data['id'], data['name'],
                  [{'label': s['label'], 'target': s['target']}
                   for s in data['slots']])
+        bp.misses = data.get('misses', 0)
         for i, s in enumerate(data['slots']):
             bp.slots[i].filled = s.get('filled', False)
+            bp.slots[i].credited = s.get('credited', bp.slots[i].filled)
         return bp
 
 

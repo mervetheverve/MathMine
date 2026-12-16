@@ -1,1 +1,39 @@
-#MathMine
+# MathMine
+
+**Campaign design under review.** Read [the four-world rescue plan](docs/Campaign-Plan.md) and [handoff entry 07](docs/art-direction/Handoff.md) before designing more levels or animation. The playable builds below still follow the prototype route.
+
+## Install on another Windows PC
+
+**Release status** — The current installer predates the repair mechanic and the Lantern Kingdom. Test the latest changes from source. Batch installer builds at release time.
+
+Copy **releases/MathMine-Setup.exe** to each 64-bit Windows PC. Sign in as the child who will play, run setup and choose OK. Double-click the MathMine desktop icon. The installer includes the runtime and does not change startup settings. It is a local unsigned family build. See [Windows setup notes](tools/windows/README.md) for backup, updates and build instructions.
+
+## Run from source
+
+Double-click **Play-MathMine.cmd** on Windows or run `python main.py` from this folder. The game uses Python and Pygame (tested with Python 3.13 and Pygame 2.6.1).
+
+## The Lantern Kingdom
+
+Double-click [Play-Kingdom-Demo.cmd](Play-Kingdom-Demo.cmd) or run `python main.py --kingdom-demo` to see the completed courtyard immediately. This preview never opens a save. Press Escape and select **Rebuild courtyard** to try all six puzzles. Select **Show full courtyard** to jump back to the finished scene.
+
+[Watch the moonlight close-ups](docs/art-direction/MathMine-Moonlight.mp4) or [see the playable sequence](docs/art-direction/MathMine-Kingdom.mp4).
+
+In normal play, cross the bridge and press Space. Click the treehouse or watermill plaque. Complete both to raise the castle and hatch the egg. Move with arrows, WASD or a click. Space visits the nearest unfinished project. Keys 1, 2 and 3 visit the tree, mill and unlocked castle. During a puzzle they choose the left, middle and right answers. Escape closes a puzzle or pauses play. The first mistake gives a hint. A second miss can undo one step of the current unfinished project. Completed sites stay safe. Click Bridge or press B to go back. Replay adventure resets both chapters after confirmation.
+
+## The Lantern Crossing
+
+[Watch the new damage and repair sequence](docs/art-direction/MathMine-Repairs.mp4). The first wrong submission costs nothing. The next two each loosen one piece. Solve the task and count the missing pieces to repair the crossing. Classic worlds reopen completed slots on the current blueprint instead of removing portal energy.
+
+[Watch the recorded playthrough](docs/art-direction/MathMine-Crossing.mp4) · [View a live frame](docs/art-direction/live-walk.png)
+
+Walk with arrows or WASD, or click the stones. Press Space or click the landing to build. In the tray, click stones or use arrows and Space. Select Build with Enter. On a miss, replace one stone and try again. Escape closes the tray or opens the pause menu. Choose a pennant, then walk all the way across.
+
+The new standalone chapter checkpoints to `saves/lantern.json`. Escape opens sound, motion, replay and Classic worlds. The old four-world prototype still uses `saves/save.json`. Launch it directly with `python main.py --classic`. Relaunch to return to the crossing.
+
+## Design and production
+
+Start with the [visual handoff](docs/art-direction/Handoff.md). The [art direction](docs/art-direction/Art-Direction.md) and [animation and production guide](docs/art-direction/Production-Guide.md) are the original targets. Files named live-*.png are rendered game captures.
+
+Run `python -B -m unittest discover -s tests -v` for automated checks. Run `python -B tools/preview_crossing.py` to reproduce the chapter captures without loading family saves. Add `--movie` to record video with FFmpeg on PATH.
+
+For earlier gameplay findings and engineering work, read the [audit](docs/audit-2026-12-16/MathMine-Audit.md) and [implementation plan](docs/audit-2026-12-16/Implementation-Plan.md). The older project_state.md predates the four playable worlds.

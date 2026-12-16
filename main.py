@@ -24,7 +24,7 @@ from systems.blueprint import (
 from systems.crafting import compute, check_against_blueprint
 from systems.difficulty import AdaptiveDifficulty
 from systems.portal import PortalSystem
-from systems.feedback import generate_feedback, generate_penalty_feedback
+from systems.feedback import generate_feedback
 from systems.save import SaveManager
 from systems.sounds import SoundManager
 from systems.particles import ParticleSystem
@@ -97,11 +97,8 @@ class Game:
 
         # Hint stone (spawned near station when struggling)
         self.hint_stone = None
-        self.wrong_attempts = 0
         self._last_wrong_combo = None
 
-        # Penalty system
-        self.consecutive_wrong = 0
 
     def load_biome(self, biome_key, player_pos=None):
         """Load a biome - create tilemap, spawn entities."""
@@ -137,7 +134,7 @@ class Game:
         self.portal_entity = None
         self.hub_portals = []
         self.near_hub_portal = None
-        self.consecutive_wrong = 0
+        self._last_wrong_combo = None
 
         if biome_key == 'hub':
             self._load_hub()
@@ -328,36 +325,6 @@ class Game:
             self.blocks_group.add(block)
             self.sound.play('pickup')
 
-    def _apply_wrong_penalty(self):
-        """Apply penalty for 3 consecutive wrong combos."""
-        charge_lost = self.portal_system.remove_charge(10)
-        charge_remaining = self.portal_system.charge
-
-        # Update portal visual
-        if self.portal_entity:
-            self.portal_entity.charge_current = self.portal_system.charge
-            self.portal_entity._render()
-
-        # Red flash + penalty sound + feedback
-        self.crafting_ui.flash('penalty')
-        self.sound.play('penalty')
-        fb = generate_penalty_feedback(charge_lost, charge_remaining)
-        self.feedback_ui.show(fb)
-
-        self.consecutive_wrong = 0
-
-        # If portal charge is 0, kick to hub
-        if self.portal_system.charge <= 0:
-            self._kick_to_hub()
-
-    def _kick_to_hub(self):
-        """Player lost all portal charge — reset biome progress and go to hub."""
-        self.portal_system.reset()
-        if self.current_blueprint:
-            self.current_blueprint.reset()
-        self.load_biome('hub')
-        self.state = GameState.PLAYING
-
     def _unlock_next_biome(self):
         """Unlock the next biome in progression order."""
         for biome in BIOME_ORDER:
@@ -407,6 +374,7 @@ class Game:
         bp_data = data.get('blueprint_progress')
         if bp_data:
             self.current_blueprint = Blueprint.deserialize(bp_data)
+            self._spawn_blocks()
 
         self.state = GameState.PLAYING
         self.blueprint_ui.visible = False
@@ -445,7 +413,7 @@ class Game:
         """Process all input events."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                if self.state == GameState.PLAYING:
+                if self.state != GameState.TITLE and self.player:
                     self.save_game()
                 self.running = False
                 return
@@ -492,11 +460,13 @@ class Game:
             event, self.player.inventory, operations)
 
         if result == 'close':
-            self.consecutive_wrong = 0
+            self._last_wrong_combo = None
             self.state = GameState.PLAYING
             return
 
         if result != 'submit':
+            if tuple(self.crafting_ui.selected_blocks) != self._last_wrong_combo:
+                self._last_wrong_combo = None
             return  # just selecting blocks, not submitting yet
 
         # Player pressed Enter or clicked Submit — evaluate their answer
@@ -508,17 +478,20 @@ class Game:
         if solve:
             result_val, slot_idx, selected_indices = solve
             # Mark the blueprint slot as filled
-            self.current_blueprint.slots[slot_idx].filled = True
+            slot = self.current_blueprint.slots[slot_idx]
+            slot.filled = True
+            self.current_blueprint.misses = 0
             # Remove used blocks (higher indices first to avoid shift issues)
             for idx in sorted(selected_indices, reverse=True):
                 self.player.inventory.remove(idx)
 
-            # Score and charge
-            tier = self.difficulty.current_tier
-            self.score += 10 * tier
-            charge = self.portal_system.add_charge(tier, correct=True)
-            self.difficulty.record_correct(
-                answer_key=f"{result_val}")
+            # Rebuilding a loose piece must not award duplicate points or mastery.
+            if not slot.credited:
+                slot.credited = True
+                tier = self.difficulty.current_tier
+                self.score += 10 * tier
+                self.portal_system.add_charge(tier, correct=True)
+                self.difficulty.record_correct(answer_key=f"{result_val}")
 
             # Update portal visual
             if self.portal_entity:
@@ -532,8 +505,6 @@ class Game:
             self.crafting_ui.flash('success')
             self.sound.play('correct')
             self.attempt_count = 0
-            self.wrong_attempts = 0
-            self.consecutive_wrong = 0
             self._last_wrong_combo = None
             self._hide_hint_stone()
 
@@ -553,17 +524,19 @@ class Game:
             # Wrong answer — only count on submit
             target = self.current_blueprint.get_next_target()
             if target and self.crafting_ui.result is not None:
-                self.wrong_attempts += 1
-                self.consecutive_wrong += 1
+                combo = tuple(self.crafting_ui.selected_blocks)
+                if combo == self._last_wrong_combo:
+                    return
+                self._last_wrong_combo = combo
+                if self.current_blueprint.miss():
+                    self.crafting_ui.reset()
+                    self.crafting_ui.selected_op = operations[0]
+                    self._last_wrong_combo = None
+                    self._spawn_blocks()
                 self.sound.play('wrong')
                 self.crafting_ui.flash('error')
-                if self.wrong_attempts >= 2:
+                if self.current_blueprint.misses >= 2:
                     self._show_hint_stone()
-                # Penalty at 3 consecutive wrong
-                if self.consecutive_wrong >= 3:
-                    self._apply_wrong_penalty()
-                    self.state = GameState.FEEDBACK
-                    return
 
     def _handle_pause_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
@@ -617,19 +590,17 @@ class Game:
             self.particles.update()
 
         elif self.state == GameState.FEEDBACK:
+            # The timer clears its payload on expiry. Preserve the transition reason.
+            fb = self.feedback_ui.feedback
             if not self.feedback_ui.update():
-                # Feedback done - return to appropriate state
-                fb = self.feedback_ui.feedback
+                if self.current_biome == 'hub':
+                    self.state = GameState.PLAYING
+                    return
                 if fb and fb.feedback_type == 'penalty':
-                    # After penalty feedback, if we're in hub we stay in PLAYING
-                    # If still in biome, return to crafting
-                    if self.current_biome == 'hub':
-                        self.state = GameState.PLAYING
-                    else:
-                        self.crafting_ui.reset()
-                        ops = BIOMES[self.current_biome]['operations']
-                        self.crafting_ui.selected_op = ops[0]
-                        self.state = GameState.CRAFTING
+                    self.crafting_ui.reset()
+                    ops = BIOMES[self.current_biome]['operations']
+                    self.crafting_ui.selected_op = ops[0]
+                    self.state = GameState.CRAFTING
                 elif fb and fb.feedback_type != 'correct':
                     self.state = GameState.CRAFTING
                 elif self.player.inventory.count() >= 2:
@@ -770,5 +741,7 @@ class Game:
 
 
 if __name__ == '__main__':
-    game = Game()
-    game.run()
+    from lantern.play import run
+    if '--classic' in sys.argv or run(kingdom_demo='--kingdom-demo' in sys.argv) == 'classic':
+        Game().run()
+    pygame.quit()

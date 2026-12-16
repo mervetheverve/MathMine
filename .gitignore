@@ -3,3 +3,7 @@ __pycache__/
 *.pyo
 .claude/
 saves/save.json
+saves/lantern.json
+saves/lantern.tmp
+.build/
+releases/*.exe

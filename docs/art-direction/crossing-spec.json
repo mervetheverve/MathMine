@@ -1,0 +1,110 @@
+{
+  "revision": 1,
+  "status": "pre-production reference only",
+  "logical_px": [800, 600],
+  "tile_px": 32,
+  "origin": "top left; rects are x,y,width,height; tile indices start at zero",
+  "camera_px": [0, 0],
+  "viewport_tiles": [25, 19],
+  "playable_rows_inclusive": [8, 14],
+  "river_columns_inclusive": [14, 19],
+  "bridge_rows_inclusive": [10, 11],
+  "landing_columns_inclusive": [
+    [12, 13],
+    [20, 21]
+  ],
+  "hero_tile": [4, 10],
+  "beetle_tile": [22, 10],
+  "pickup_tiles": [
+    [7, 10],
+    [10, 10]
+  ],
+  "build_trigger_tiles": [
+    [11, 10],
+    [11, 11],
+    [12, 10],
+    [12, 11],
+    [13, 10],
+    [13, 11]
+  ],
+  "quest_px": [12, 12, 220, 56],
+  "workshop_px": [24, 72, 288, 176],
+  "tray_px": [8, 440, 784, 152],
+  "palette": {
+    "ink": "#171A35",
+    "panel": "#24203A",
+    "ivory": "#FFF0CC",
+    "gold": "#FFC554",
+    "focus": "#74F4EE",
+    "cap": "#F57831",
+    "leaf": "#75CB8C",
+    "shadow": "#09354A",
+    "grass": "#A5B349",
+    "river": "#088C98",
+    "timber": "#D98243",
+    "flag": "#F05D4D"
+  },
+  "parts": [
+    {
+      "id": "deck",
+      "target": 3,
+      "inventory": [1, 2],
+      "units": 3,
+      "unit_width": 64,
+      "start_x": 448,
+      "place_ms": [300, 375, 450]
+    },
+    {
+      "id": "rail",
+      "target": 5,
+      "inventory": [1, 2, 3, 4],
+      "units": 5,
+      "unit_width": 64,
+      "start_x": 384,
+      "place_ms": [300, 350, 400, 450, 500]
+    },
+    {
+      "id": "posts",
+      "target": 4,
+      "given": 2,
+      "choices": [1, 2, 3],
+      "units": 4,
+      "existing_xy": [
+        [392, 320],
+        [392, 384]
+      ],
+      "new_xy": [
+        [696, 320],
+        [696, 384]
+      ],
+      "place_ms": [300, 400]
+    }
+  ],
+  "assets": {
+    "hero": {
+      "frame_px": [64, 96],
+      "pivot": [32, 90]
+    },
+    "beetle": {
+      "frame_px": [56, 56],
+      "pivot": [28, 50]
+    },
+    "stone": {
+      "frame_px": [56, 56],
+      "pivot": [28, 52]
+    },
+    "deck": {
+      "frame_px": [64, 64],
+      "pivot": [0, 0]
+    }
+  },
+  "timing_ms": {
+    "pickup": 120,
+    "tray_enter": 150,
+    "anticipation_end": 80,
+    "merge_end": 300,
+    "settle_end": 750,
+    "reduced_settle": 100,
+    "beetle_follow_delay": 180
+  }
+}

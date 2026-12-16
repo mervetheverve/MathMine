@@ -168,12 +168,20 @@ class CraftingUI:
             unfilled = blueprint.get_unfilled_slots()
             if unfilled:
                 idx, slot = unfilled[0]
+                verb = 'Repair' if slot.credited else 'Build'
                 target_text = self.font.render(
-                    f'Build: {slot.label} (need {slot.target})',
+                    f'{verb}: {slot.label} (need {slot.target})',
                     True, (255, 220, 100))
                 surface.blit(target_text,
                              (panel_x + (panel_w - target_text.get_width()) // 2,
                               panel_y + 50))
+
+                if blueprint.misses:
+                    msg = ('First miss is free. Try again!' if blueprint.misses == 1
+                           else 'A part came loose. Rebuild it!' if slot.credited
+                           else 'Try another pair.')
+                    advice = self.font_small.render(msg,True,COLOR_UI_TEXT)
+                    surface.blit(advice, (panel_x+panel_w//2-advice.get_width()//2,panel_y+78))
 
         # Inventory blocks
         inv_label = self.font_small.render('Your Blocks:', True,
