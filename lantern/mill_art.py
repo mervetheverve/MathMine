@@ -7,29 +7,19 @@ import pygame as pg
 from pygame.draw import line, lines, circle, polygon, ellipse
 from .art import INK, NAVY, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
 from .mill import (CHANNEL, PADDLES, TOWLINE, WINCH, UNLASH, CRANK, DONE, RACKS, ACTIONS,
-                   GOALS, ACTION, RETURN, MILL_PAUSE, TIMES, rack_rect)
+                   GOALS, TIMES, rack_rect)
+from .site_art import FOAM, WATER, SHADES, actors, frame, river, sky
 
-WATER, FOAM = '#3fb3c9', '#b9f5ee'
 WHEEL, RADIUS = (405, 268), 84
 SMALL, LARGE = (526, 268), (588, 268)
 PULLEY = (705, 440)
-SHADES = (1, 2)  # two timber colors, so each pile stays visible after joining
 
 
 def backdrop(s, t):
-    s.fill('#29406b')
-    polygon(s, '#3a4f7d', [(0, 190), (130, 70), (260, 170), (420, 60), (560, 165), (700, 40),
-                           (800, 130), (800, 300), (0, 300)])
-    for x in (684, 700, 716):  # the cold castle windows
-        box(s, '#1b2140', (x-4, 82, 8, 14), 3)
-    for i in range(14):
-        circle(s, '#1f5a50', (i*63-10, 252+(i*37) % 22), 50)
+    sky(s)
     box(s, '#5f9a3f', (0, 280, 800, 165))
     box(s, '#78b04a', (0, 340, 800, 92))
-    box(s, '#8a6a3c', (0, 432, 800, 10))
-    box(s, '#2b7f9e', (0, 442, 800, 158))
-    for i in range(26):
-        box(s, WATER, ((i*97+t*.05) % 840-20, 452+(i*23) % 86, 22, 2))
+    river(s, t)
     for x, y in ((60, 470), (96, 528), (236, 530)):  # rocks holding the raft
         ellipse(s, INK, (x-26, y-14, 52, 30))
         ellipse(s, '#77748c', (x-23, y-13, 46, 24))
@@ -279,50 +269,25 @@ def rack(s, m):
         text(s, n, r.centerx, r.y+11, 17, IVORY if used else GOLD)
 
 
-class MillArt:
-    def draw(self, s, g, painter):
-        m = g.mill
-        t = 0 if g.reduced else m.now
-        backdrop(s, t)
-        falls(s, t)
-        shed(s, m, t)
-        winch(s, m)
-        wheel(s, m)
-        channel(s, m, t)
-        rack(s, m)
-        raft(s, m, t)
-        towline(s, m)
-        millwright(s, t)
-        self.actors(s, g, painter, t)
-        if m.phase in ('seat', 'reseat', 'unlash') and not g.reduced:
-            x, y = {'seat': WHEEL, 'reseat': LARGE, 'unlash': m.raft}[m.phase]
-            p = m.age/TIMES[m.phase]
-            for i in range(10):
-                star(s, x+80*p*sin(i*2.4), y-20+70*p*cos(i*2.4), 6*(1-p))
-
-    def actors(self, s, g, painter, t):
-        m = g.mill
-        x, y = map(round, m.pos)
-        moving = m.walking and not g.reduced
-        row = (0, 1, 2, 0)[m.facing]
-        frame = row*4
-        if moving:
-            frame += ((1, 2, 3, 0) if not row else (1, 0, 2, 0))[int(t//76) % 4]
-        elif m.phase in ('reseat', 'seat', 'unlash'):
-            frame = 13
-        lift = round(3*abs(sin(t/97))) if moving else round(sin(t/430))
-        s.blit(painter.shadow, (x-28, y-7))
-        image = painter.hero[frame][m.facing == 3]
-        s.blit(image, image.get_rect(midbottom=(x, y-lift)))
-        bx, by = map(round, m.beetle)
-        by += round(4*sin(t/270))
-        pulse = m.hinting and (g.reduced or int((m.now-m.idle_since)/400) % 2)
-        glow = painter.halos[3 if pulse else 1]
-        s.blit(glow, glow.get_rect(center=(bx-12, by+6)))
-        if pulse:
-            circle(s, GOLD, (bx, by), 34, 3)
-        sprite = painter.friend[4+int(t//82) % 4][1]
-        s.blit(sprite, sprite.get_rect(center=(bx, by)))
+def draw(s, g, painter):
+    m = g.mill
+    t = 0 if g.reduced else m.now
+    backdrop(s, t)
+    falls(s, t)
+    shed(s, m, t)
+    winch(s, m)
+    wheel(s, m)
+    channel(s, m, t)
+    rack(s, m)
+    raft(s, m, t)
+    towline(s, m)
+    millwright(s, t)
+    actors(s, g, m, painter, t, m.phase in ('reseat', 'seat', 'unlash'))
+    if m.phase in ('seat', 'reseat', 'unlash') and not g.reduced:
+        x, y = {'seat': WHEEL, 'reseat': LARGE, 'unlash': m.raft}[m.phase]
+        p = m.age/TIMES[m.phase]
+        for i in range(10):
+            star(s, x+80*p*sin(i*2.4), y-20+70*p*cos(i*2.4), 6*(1-p))
 
 
 def status(m):
@@ -344,16 +309,11 @@ def status(m):
 
 def mill_overlay(s, g, button):
     m = g.mill
-    button(s, RETURN, 'Bridge')
-    panel(s, (222, 12, 356, 46))
-    text(s, 'Bring the boards ashore', 400, 34, 21, GOLD)
-    panel(s, MILL_PAUSE)
-    for x in (-10, 4):
-        box(s, IVORY, (MILL_PAUSE.centerx+x, 24, 6, 19), 1)
+    frame(s, g, m, button, 'Bridge', 'Bring the boards ashore', ACTIONS[m.step],
+          not m.need or bool(m.placed))
     if m.step == DONE and m.phase == 'roam':
         panel(s, (672, 12, 66, 44))
         crank(s, 704, 40)
-    panel(s, (8, 538, 784, 58))
     if m.groups and m.phase in ('roam', 'spill', 'loose'):
         # The total appears only after a test, so adding stays the child's job.
         total = f'  =  {m.total}' if m.tested else ''
@@ -361,6 +321,3 @@ def mill_overlay(s, g, button):
         text(s, '  +  '.join(map(str, m.groups))+total, 464, 566, 22, GOLD)
     else:
         text(s, status(m), 278, 566, 18)
-    if m.phase == 'roam':
-        ready = not m.need or bool(m.placed)
-        button(s, ACTION, ACTIONS[m.step], False, ready, not ready)

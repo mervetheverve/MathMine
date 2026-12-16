@@ -10,8 +10,9 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                   PYGAME_HIDE_SUPPORT_PROMPT='1')
 import pygame as pg
 
-from lantern.mill import (ACTION, ACTIONS, CHANNEL, DONE, HINT_AFTER, MILL_PAUSE, NEED, PADDLES,
-                          RACKS, RETURN, TOWLINE, TROUGH, UNLASH, WINCH, rack_rect)
+from lantern.mill import (ACTIONS, CHANNEL, DONE, NEED, PADDLES, RACKS, TOWLINE, TROUGH, UNLASH,
+                          WINCH, rack_rect)
+from lantern.site import ACTION, HINT_AFTER, RETURN, SITE_PAUSE
 from lantern.play import PROMPT, Painter, Scene, activate, click, keydown, overlay
 
 CROSSED = dict(bag=[], splits=[1, 1, 2], crossed=True, flag=1)
@@ -57,7 +58,7 @@ class MillTests(unittest.TestCase):
 
     def jump(self, step):
         self.g.reset()
-        self.g.restore(dict(CROSSED, at_mill=True, mill=dict(step=step)))
+        self.g.restore(dict(CROSSED, site='mill', mill=dict(step=step)))
 
     def test_whole_job_by_keyboard(self):
         self.put(3, 2)
@@ -70,7 +71,7 @@ class MillTests(unittest.TestCase):
             self.act()
         self.assertEqual((self.m.step, self.m.tries), (DONE, [0, 0]))
         self.act()
-        self.assertEqual(self.g.mode, 'field')
+        self.assertEqual(self.g.mode, 'boardwalk')
 
     def test_whole_job_by_mouse(self):
         for step in (CHANNEL, PADDLES):
@@ -191,7 +192,7 @@ class MillTests(unittest.TestCase):
     def test_pause_and_reduced_motion(self):
         self.jump(WINCH)
         self.tick(500)
-        click(self.g, MILL_PAUSE.center)
+        click(self.g, SITE_PAUSE.center)
         self.assertEqual(self.g.mode, 'pause')
         self.draw()
         now = self.m.now

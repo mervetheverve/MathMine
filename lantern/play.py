@@ -8,6 +8,7 @@ from .art import (Painter, box, panel, stone, text, timber, INK, IVORY, NAVY,
 from .scene import Scene, ROOT, PARTS, TARGETS, near, feet
 from .court_art import court_overlay
 from .mill_art import mill_overlay
+from .boardwalk_art import boardwalk_overlay
 
 KEYS = ((pg.K_RIGHT, pg.K_d), (pg.K_DOWN, pg.K_s),
         (pg.K_UP, pg.K_w), (pg.K_LEFT, pg.K_a))
@@ -137,11 +138,12 @@ def overlay(s, g):
         paused = g.mode == 'pause'
         panel(s,(213,66,374,468) if paused else (192,185,416,235))
         text(s,'MathMine' if paused else 'Start over?',400,110 if paused else 222,32,GOLD)
-        chapter = {'kingdom':'The Lantern Kingdom','mill':'The Old Mill'}.get(
+        chapter = {'kingdom':'The Lantern Kingdom','mill':'The Old Mill',
+                   'boardwalk':'The High Boardwalk'}.get(
             g.previous,'The Lantern Crossing')
         if g.demo:
             chapter = 'Preview (no saves)'
-        text(s,chapter if paused else 'Resets the bridge and the mill.',400,140 if paused else 256,17)
+        text(s,chapter if paused else 'Resets the whole adventure.',400,140 if paused else 256,17)
         for i,label in enumerate(options(g)):
             button(s, menu_rect(g,i),label,g.focus == i,g.focus == i)
         return
@@ -153,8 +155,9 @@ def overlay(s, g):
             button(s,r,label,g.focus == i)
             circle(s,('#fa7358',CYAN)[i],(r.left+23,r.centery-2),8)
         return
-    if g.mode in ('kingdom','mill'):
-        (court_overlay if g.mode == 'kingdom' else mill_overlay)(s,g,button)
+    if g.mode == 'kingdom' or g.mode in g.sites:
+        dict(kingdom=court_overlay, mill=mill_overlay,
+             boardwalk=boardwalk_overlay)[g.mode](s,g,button)
         if g.save_error:
             text(s,'Progress could not be saved',400,81,17,GOLD,True)
         return
@@ -266,8 +269,8 @@ def escape(g):
 def keydown(g, key):
     if g.mode == 'kingdom':
         return g.court.key(g,key)
-    if g.mode == 'mill':
-        return g.mill.key(g,key)
+    if g.mode in g.sites:
+        return g.sites[g.mode].key(g,key)
     if key == pg.K_ESCAPE:
         escape(g)
     elif g.mode == 'field':
@@ -297,8 +300,8 @@ def click(g, point):
     x,y = point
     if g.mode == 'kingdom':
         return g.court.click(g,point)
-    if g.mode == 'mill':
-        return g.mill.click(g,point)
+    if g.mode in g.sites:
+        return g.sites[g.mode].click(g,point)
     if g.mode == 'field':
         if PAUSE.collidepoint(point):
             escape(g)

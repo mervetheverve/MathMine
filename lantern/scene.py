@@ -7,6 +7,7 @@ import os
 from systems.crafting import compute
 from .kingdom import Court
 from .mill import Mill
+from .boardwalk import Boardwalk
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets' / 'lantern'
@@ -70,6 +71,8 @@ class Scene:
     def reset(self):
         self.court = Court()
         self.mill = Mill()
+        self.boardwalk = Boardwalk()
+        self.sites = {s.name: s for s in (self.mill, self.boardwalk)}
         self.stage = 0
         self.cell = self.origin = (4, 10)
         self.facing = 0
@@ -128,9 +131,10 @@ class Scene:
         if self.stage == 3 and data.get('choosing'):
             self.mode = 'flag'
         self.court.restore(data.get('kingdom', {}))
-        self.mill.restore(data.get('mill', {}))
-        if self.crossed and data.get('at_mill'):
-            self.mode = 'mill'
+        for name, site in self.sites.items():
+            site.restore(data.get(name, {}))
+        if self.crossed and data.get('site') in self.sites:
+            self.mode = data['site']
         elif self.demo and data.get('at_castle'):
             self.mode = 'kingdom'  # the courtyard is now only a demo
 
@@ -139,13 +143,12 @@ class Scene:
             return
         data = dict(splits=self.splits, bag=self.bag, flag=self.flag, crossed=self.crossed,
                     kingdom=self.court.record(),
-                    mill=self.mill.record(),
-                    at_mill=self.mode == 'mill' or
-                        (self.mode in ('pause','confirm') and self.previous == 'mill'),
+                    site=self.place if self.place in self.sites else '',
                     misses=self.misses, pending_split=self.pending_split,
                     muted=self.muted, reduced=self.reduced,
                     choosing=self.stage == 3 and (self.mode in ('build', 'flag')
                              or self.mode == 'pause' and self.previous in ('build', 'flag')))
+        data.update((name, site.record()) for name, site in self.sites.items())
         try:
             self.path.parent.mkdir(exist_ok=True, parents=True)
             temp = self.path.with_suffix('.tmp')
@@ -167,6 +170,11 @@ class Scene:
 
     def say(self, message):
         self.notice, self.notice_until = message, self.now + 2300
+
+    @property
+    def place(self):
+        """The scene on show, also while a menu covers it."""
+        return self.previous if self.mode in ('pause','confirm') else self.mode
 
     @property
     def ground(self):
@@ -330,8 +338,8 @@ class Scene:
         if self.mode == 'kingdom':
             self.court.update(self,dt,direction)
             return
-        if self.mode == 'mill':
-            self.mill.update(self,dt,direction)
+        if self.mode in self.sites:
+            self.sites[self.mode].update(self,dt,direction)
             return
         elapsed = self.now - self.changed
         self.now += dt

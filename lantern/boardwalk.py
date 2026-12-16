@@ -1,0 +1,204 @@
+"""F4: build two equal ramp rails from the raft's planks, then roll the cart up.
+
+State and clock only. The four bundles fill both rails, so one wrong pairing
+leaves one rail short and the other long.
+"""
+import pygame as pg
+from .site import Site, whole
+
+RAILS, PIP, ROPE, DONE = range(4)
+LENGTH = 10
+BUNDLES = (6, 7, 4, 3)
+FOOT, TOP = (170, 424), (510, 262)  # the ramp runs between these points
+PLOTS = (598, 722)                  # Pip's loft, then the rope maker's treehouse
+SPOTS = ((130, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
+CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
+ACTIONS = ('Fasten the rails', "To Pip's house", 'To the treehouse', 'Back to the mill')
+GOALS = ('The houses are too high. Make two rails, 10 long.',
+         'The ramp works! Push the cart up.',
+         'One more roof for the rope maker.',
+         'The wood is at both houses!')
+TIMES = dict(tilt=1700, rise=1500, unload=900)
+OFFSETS = (4, -52)  # the front and back rails while they are being built
+CART_START = 118
+
+
+def bundle_rect(i):
+    """Planks lie side by side on the raft, so a bundle's width is its quantity."""
+    left = 32+sum(n*15+22 for n in BUNDLES[:i])
+    return pg.Rect(left, 462, BUNDLES[i]*15+10, 50)
+
+
+def path(x):
+    """Height of the walkway at x once the ramp stands."""
+    p = max(0, min(1, (x-FOOT[0])/(TOP[0]-FOOT[0])))
+    return FOOT[1]+(TOP[1]-FOOT[1])*p
+
+
+def on_rail(rail, p):
+    """True if a click at p is on one of the two sloping rails."""
+    return FOOT[0] <= p[0] <= TOP[0] and abs(p[1]-path(p[0])-OFFSETS[rail]) < 24
+
+
+class Boardwalk(Site):
+    name = 'boardwalk'
+    back = 'mill'
+    last = DONE
+    start = (100, 424)
+    spots, causes, times = SPOTS, CAUSES, TIMES
+    proud = ('rise', 'unload')
+
+    def __init__(self):
+        super().__init__()
+        self.rails = [[], []]  # bundle numbers in the front and back rail
+        self.active = 0        # the rail the next bundle goes to
+        self.tries = 0
+        self.last_try = None
+        self.cart = CART_START
+        self.rolling = False
+
+    def record(self):
+        return dict(step=self.step, rails=self.rails, tries=self.tries)
+
+    def restore(self, data):
+        super().restore(data)
+        rails, tries = data.get('rails', [[], []]), data.get('tries', 0)
+        if not isinstance(rails, list) or len(rails) != 2 or not whole(tries, 10**6):
+            raise ValueError
+        if not all(isinstance(r, list) and len(r) <= 2 for r in rails):
+            raise ValueError
+        used = rails[0]+rails[1]
+        if not all(whole(i, len(BUNDLES)) for i in used) or len(set(used)) != len(used):
+            raise ValueError
+        self.rails, self.tries = [r.copy() for r in rails], tries
+        if self.step > RAILS and self.totals != [LENGTH, LENGTH]:
+            raise ValueError
+        self.active = int(len(self.rails[0]) == 2)
+        self.cart = self.parked
+
+    @property
+    def groups(self):
+        return [[BUNDLES[i] for i in rail] for rail in self.rails]
+
+    @property
+    def totals(self):
+        return [sum(g) for g in self.groups]
+
+    @property
+    def tested(self):
+        return any(self.rails) and self.last_try == self.shape
+
+    @property
+    def shape(self):
+        """The same pairing counts once, whichever rail or order it is in."""
+        return sorted(sorted(r) for r in self.rails)
+
+    @property
+    def parked(self):
+        """Where the cart waits at the start of each step."""
+        return (CART_START, CART_START, PLOTS[0]-14, PLOTS[1]-14)[self.step]
+
+    def enter(self, g):
+        super().enter(g)
+        self.cart, self.rolling = self.parked, False
+        if self.step > PIP:  # start beside the cart, not at the bottom
+            x = self.cart-38
+            self.pos = x, path(x)
+            self.beetle = (x-52, path(x)-70)
+
+    def toggle(self, g, i):
+        """Move a bundle onto a rail or back to the raft. Never a mistake."""
+        if self.phase != 'roam' or self.step != RAILS:
+            return
+        for r, rail in enumerate(self.rails):
+            if i in rail:
+                rail.remove(i)
+                if len(self.rails[self.active]) == 2:
+                    self.active = r  # keep filling the rail already open
+                break
+        else:
+            if len(self.rails[self.active]) == 2:
+                self.active = 1-self.active
+            self.rails[self.active].append(i)
+            if len(self.rails[self.active]) == 2 and len(self.rails[1-self.active]) < 2:
+                self.active = 1-self.active
+        g.cue('select')
+        g.save()
+
+    def choose_key(self, g, k):
+        if self.step != RAILS:
+            return
+        if k == pg.K_TAB:
+            self.active = 1-self.active
+        elif k == pg.K_BACKSPACE:
+            rail = self.rails[self.active] or self.rails[1-self.active]
+            if rail:
+                self.toggle(g, rail[-1])
+        elif k-pg.K_0 in BUNDLES:
+            self.toggle(g, BUNDLES.index(k-pg.K_0))
+
+    def choose_click(self, g, p):
+        if self.step == RAILS:
+            for i in range(len(BUNDLES)):
+                if bundle_rect(i).inflate(10, 14).collidepoint(p):
+                    self.toggle(g, i)
+                    return True
+            for r in (0, 1):
+                if on_rail(r, p):
+                    self.active = r
+                    g.cue('select')
+                    return True
+        elif self.step < DONE and pg.Rect(self.cart-34, path(self.cart)-70, 68, 80).collidepoint(p):
+            self.visit()
+            return True
+        return False
+
+    def visit(self):
+        """With the ramp up, walk to the cart first, then push it."""
+        super().visit()
+        if self.phase == 'roam' and self.step in (PIP, ROPE):
+            x = self.cart-38
+            self.destination, self.rolling = (x, path(x)), False
+
+    def work(self, g):
+        self.facing = 2
+        if self.step == RAILS:
+            if not any(self.rails):
+                self.ask_for_hint()
+            elif self.totals == [LENGTH, LENGTH]:
+                self.last_try = None
+                self.finish(g, 'rise', 'wood')
+            else:
+                if not self.tested:
+                    self.tries += 1
+                    self.last_try = self.shape
+                self.begin('tilt')
+                g.cue('miss')
+                g.save()
+        elif self.step == DONE:
+            self.leave(g)
+        elif not self.rolling:
+            self.rolling = self.working = True
+            self.facing = 0
+            self.destination = self.spots[self.step]
+        else:
+            self.rolling = False
+            self.finish(g, 'unload', 'wood')
+
+    def ground(self, x, y):
+        if self.step == RAILS or self.phase == 'rise':
+            return max(40, min(470, x)), max(404, min(428, y))
+        x = max(40, min(760, x))
+        return x, path(x)
+
+    def travel(self, g, dt, direction):
+        if direction is not None:
+            self.rolling = False
+            if self.step > RAILS and direction in (1, 2):
+                direction = None if self.pos[0] < FOOT[0] or self.pos[0] > TOP[0] else (
+                    0 if direction == 2 else 3)  # up and down follow the ramp
+        super().travel(g, dt, direction)
+        if self.step > RAILS:
+            self.pos = self.pos[0], path(self.pos[0])
+        if self.rolling:
+            self.cart = max(self.cart, min(self.pos[0]+38, PLOTS[self.step-1]-14))

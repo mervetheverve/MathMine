@@ -3,8 +3,8 @@
 State and clock only. Every quantity is a pile of real parts. Picking parts is
 free exploration. Only opening the sluice or fastening the paddles tests them.
 """
-from math import hypot
 import pygame as pg
+from .site import Site, whole
 
 (CHANNEL, PADDLES, TOWLINE, SLUICE, WINCH, UNLASH, CRANK, DONE) = range(8)
 NEED = {CHANNEL: 5, PADDLES: 8}
@@ -16,7 +16,7 @@ SPOTS = ((128, 424), (470, 424), (565, 424), (128, 424), (655, 424), (600, 492),
 CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (650, 310), (600, 460), (735, 300),
           (735, 300))
 ACTIONS = ('Open the sluice', 'Fasten paddles', 'Reset the rope', 'Open the sluice',
-           'Pull the winch', 'Untie the raft', 'Make a crank', 'To the bridge')
+           'Pull the winch', 'Untie the raft', 'Make a crank', 'To the landing')
 GOALS = ("Water can't reach the wheel. Fill 5 gaps.", 'The wheel has no paddles! Fill 8 slots.',
          'The rope fell off the winch.', 'The wheel is ready for water.',
          'The wheel is turning! Bring in the raft.', 'The boards are here! Step onto the raft.',
@@ -26,16 +26,11 @@ TIMES = dict(spill=1900, loose=1100, flow=2400, seat=800, reseat=500, start=1200
 # The phase and sound that follow each finished step.
 RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'chime'),
            ('tow', 'select'), ('unlash', 'wood'), ('lathe', 'wood'))
-RETURN = pg.Rect(14, 14, 114, 44)
-MILL_PAUSE = pg.Rect(745, 12, 46, 44)
-ACTION = pg.Rect(556, 547, 226, 42)
 TROUGH = pg.Rect(160, 148, 230, 36)
 GATE = pg.Rect(128, 118, 34, 162)
 HOTSPOTS = (GATE, pg.Rect(318, 180, 174, 174), pg.Rect(535, 225, 100, 200), GATE,
             pg.Rect(625, 290, 50, 75), pg.Rect(535, 440, 130, 90), pg.Rect(680, 160, 120, 190),
             pg.Rect(0, 0, 0, 0))
-SPEED = .235
-HINT_AFTER = 6000
 
 
 def rack_rect(step, i):
@@ -44,43 +39,32 @@ def rack_rect(step, i):
     return pg.Rect(left, 290, RACKS[step][i]*15+10, 46)
 
 
-class Mill:
+class Mill(Site):
+    name = 'mill'
+    last = DONE
+    spots, causes, times = SPOTS, CAUSES, TIMES
+    proud = ('tow', 'unlash', 'lathe')
+
     def __init__(self):
-        self.step = CHANNEL
+        super().__init__()
         self.placed = []
         self.tries = [0, 0]  # different wrong tests at the channel and the wheel
         self.last_try = None
-        self.phase = 'roam'
-        self.now = self.began = 0
-        self.pos = (90, 424)
-        self.destination = None
-        self.working = False  # act when the destination is reached
-        self.walking = False
-        self.facing = 0
-        self.beetle = (60, 350)
         self.angle = self.drum = 0.0
-        self.idle_since = 0
 
     def record(self):
         return dict(step=self.step, placed=self.placed, tries=self.tries)
 
     def restore(self, data):
-        if not isinstance(data, dict):
+        super().restore(data)
+        placed, tries = data.get('placed', []), data.get('tries', [0, 0])
+        piles = len(RACKS.get(self.step, ()))
+        if not isinstance(placed, list) or not all(whole(n, piles) for n in placed):
             raise ValueError
-        step, placed = data.get('step', 0), data.get('placed', [])
-        tries = data.get('tries', [0, 0])
-        if type(step) is not int or not CHANNEL <= step <= DONE:
+        if not isinstance(tries, list) or len(tries) != 2 or not all(
+                whole(n, 10**6) for n in tries) or len(set(placed)) != len(placed):
             raise ValueError
-        if not isinstance(placed, list) or not isinstance(tries, list) or len(tries) != 2 or any(
-                type(n) is not int or n < 0 for n in [*placed, *tries]):
-            raise ValueError
-        if len(set(placed)) != len(placed) or any(n >= len(RACKS.get(step, ())) for n in placed):
-            raise ValueError
-        self.step, self.placed, self.tries = step, placed.copy(), tries.copy()
-
-    @property
-    def age(self):
-        return self.now-self.began
+        self.placed, self.tries = placed.copy(), tries.copy()
 
     @property
     def need(self):
@@ -123,30 +107,6 @@ class Mill:
     def raft(self):
         return 150+450*self.tow, 492
 
-    @property
-    def hinting(self):
-        return self.phase == 'roam' and self.step < DONE and self.now-self.idle_since > HINT_AFTER
-
-    def stir(self):
-        self.idle_since = self.now
-
-    def enter(self, g):
-        self.phase = 'roam'
-        self.destination, self.working = None, False
-        self.pos, self.facing = (90, 424), 0
-        self.beetle = (60, 350)
-        self.stir()
-        g.enter('mill')
-        g.save()
-
-    def leave(self, g):
-        g.enter('field')
-        g.save()
-
-    def begin(self, phase):
-        self.phase, self.began = phase, self.now
-        self.destination, self.working = None, False
-
     def toggle(self, g, i):
         """Put a pile in place or take it back. This is never a mistake."""
         if self.phase != 'roam' or not self.need:
@@ -158,15 +118,10 @@ class Mill:
         g.cue('select')
         g.save()
 
-    def visit(self):
-        """Walk to the current job and do it."""
-        if self.phase == 'roam':
-            self.destination, self.working = SPOTS[self.step], True
-
     def work(self, g):
         self.facing = 2
         if self.need and not self.placed:
-            self.idle_since = self.now-HINT_AFTER-1  # the beetle shows the gap
+            self.ask_for_hint()
         elif self.need and self.total != self.need:
             if not self.tested:
                 self.tries[self.step] += 1
@@ -175,27 +130,13 @@ class Mill:
             g.cue('miss')
             g.save()
         elif self.step == DONE:
-            self.leave(g)
+            g.sites['boardwalk'].enter(g)
         else:
-            # The finished step is saved before its animation plays.
-            phase, cue = RESULTS[self.step]
-            self.step += 1
             self.placed, self.last_try = [], None
-            self.begin(phase)
-            g.cue(cue)
-            g.save()
+            self.finish(g, *RESULTS[self.step])
 
-    def key(self, g, k):
-        self.stir()
-        if k == pg.K_ESCAPE:
-            g.previous, g.mode, g.focus = 'mill', 'pause', 0
-        elif self.phase != 'roam':
-            return
-        elif k in (pg.K_SPACE, pg.K_RETURN, pg.K_e):
-            self.visit()
-        elif k == pg.K_b:
-            self.leave(g)
-        elif k == pg.K_BACKSPACE and self.placed:
+    def choose_key(self, g, k):
+        if k == pg.K_BACKSPACE and self.placed:
             self.toggle(g, self.placed[-1])
         elif self.need and pg.K_1 <= k <= pg.K_9:
             # Keys name the number on a pile. Take a free one, else put one back.
@@ -204,68 +145,26 @@ class Mill:
             if same:
                 self.toggle(g, (free or same[::-1])[0])
 
-    def click(self, g, p):
-        self.stir()
-        if MILL_PAUSE.collidepoint(p):
-            self.key(g, pg.K_ESCAPE)
-        elif self.phase != 'roam':
-            return
-        elif RETURN.collidepoint(p):
-            self.leave(g)
+    def choose_click(self, g, p):
+        for i in range(len(RACKS.get(self.step, ()))):
+            if rack_rect(self.step, i).inflate(8, 10).collidepoint(p):
+                self.toggle(g, i)
+                return True
+        if self.step == CHANNEL and self.placed and TROUGH.collidepoint(p):
+            self.toggle(g, self.placed[-1])
+        elif HOTSPOTS[self.step].collidepoint(p):
+            self.visit()
         else:
-            for i in range(len(RACKS.get(self.step, ()))):
-                if rack_rect(self.step, i).inflate(8, 10).collidepoint(p):
-                    self.toggle(g, i)
-                    return
-            if self.step == CHANNEL and self.placed and TROUGH.collidepoint(p):
-                self.toggle(g, self.placed[-1])
-            elif ACTION.collidepoint(p) or HOTSPOTS[self.step].collidepoint(p):
-                self.visit()
-            elif p[1] < 538:
-                self.destination, self.working = self.ground(*p), False
+            return False
+        return True
 
     def ground(self, x, y):
-        """Closest place to stand. The raft is ground once it has docked."""
+        """The raft is ground once it has docked."""
         if self.step >= UNLASH and self.phase != 'tow' and 548 <= x <= 652 and y > 428:
             return x, min(496, y)
-        return max(40, min(755, x)), max(404, min(428, y))
+        return super().ground(x, y)
 
-    def update(self, g, dt, direction):
-        self.now += dt
+    def animate(self, dt):
         self.angle += dt*.003*self.speed
         if self.phase == 'tow':
             self.drum += dt*.006
-        self.walking = False
-        if self.phase == 'roam':
-            self.travel(g, dt, direction)
-        elif self.age >= (150 if g.reduced else TIMES[self.phase]):
-            if self.phase in ('tow', 'unlash', 'lathe'):
-                g.cue('correct')
-            self.phase = 'roam'
-            self.stir()
-        x, y = self.pos
-        target = CAUSES[self.step] if self.hinting else (x-52, y-70)
-        follow = 1 if g.reduced else 1-.003**(dt/1000)
-        self.beetle = tuple(a+follow*(b-a) for a, b in zip(self.beetle, target))
-
-    def travel(self, g, dt, direction):
-        if direction is not None:
-            dx, dy = ((1, 0), (0, 1), (0, -1), (-1, 0))[direction]
-            self.stir()
-            self.walking, self.facing = True, direction
-            self.destination, self.working = None, False
-            self.pos = self.ground(self.pos[0]+dx*SPEED*dt, self.pos[1]+dy*SPEED*dt)
-        elif self.destination:
-            self.stir()
-            self.walking = True
-            dx, dy = (b-a for a, b in zip(self.pos, self.destination))
-            dist = hypot(dx, dy)
-            if abs(dx) > 2:
-                self.facing = 0 if dx > 0 else 3
-            if dist <= SPEED*dt:
-                self.pos, self.destination = self.destination, None
-                if self.working:
-                    self.working = False
-                    self.work(g)
-            else:
-                self.pos = tuple(a+d*SPEED*dt/dist for a, d in zip(self.pos, (dx, dy)))
