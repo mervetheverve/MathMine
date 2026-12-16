@@ -4,7 +4,7 @@
 
 ## Install on another Windows PC
 
-**Release status** — The current installer predates the repair mechanic and the Lantern Kingdom. Test the latest changes from source. Batch installer builds at release time.
+**Release status** — The current installer predates the repair mechanic, the Lantern Kingdom, player profiles and the Classic worlds overhaul. Test the latest changes from source. Batch installer builds at release time.
 
 Copy **releases/MathMine-Setup.exe** to each 64-bit Windows PC. Sign in as the child who will play, run setup and choose OK. Double-click the MathMine desktop icon. The installer includes the runtime and does not change startup settings. It is a local unsigned family build. See [Windows setup notes](tools/windows/README.md) for backup, updates and build instructions.
 

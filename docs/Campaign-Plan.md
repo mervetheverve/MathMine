@@ -12,7 +12,7 @@ This is the campaign route for the Lantern build. It replaces Draft 1 and folds 
 
 **The stakes are named on the first screen.** The millwright sits beside Pip. She points past the river to three dark windows high on the mountain. "Every winter the cave keepers bring warm stones down the river in the dragon's cradle boxes. Our ferry carries them up to the nursery. The storm took the ferry, and the keepers haven't come." From then on the player has two goals: Pip's home, and the cold windows. The first leads straight into the second.
 
-The storm tore through one continuous valley. The flash flood took the riverside homes and the ferry. Debris and flood water trapped the cave keepers. The gale tore the sky ferry and scattered its crew. Lightning broke the nursery heaters and hurt the parent dragon's wing. The damage is visible from the start. The three nursery windows are the last lights to come back on. Nobody is racing a clock: the parent keeps the eggs warm under its good wing beside the gatehouse fire.
+The storm tore through one continuous valley. The flash flood took the riverside homes and the ferry. Debris and flood water trapped the cave keepers. The gale tore the sky ferry and scattered its crew. Lightning broke the nursery heaters, and the cold storm left the parent dragon's wing too stiff to fly. The damage is visible from the start. The three nursery windows are the last lights to come back on. Nobody is racing a clock: the parent keeps the eggs warm under its good wing beside the gatehouse fire.
 
 **The beetle is the guide.** When the child is stuck, the lantern beetle flies to the broken link and pulses there: the dry channel, the slack towline, the empty paddle socket. It never names a number. It shows where the cause is.
 
@@ -21,7 +21,7 @@ The storm tore through one continuous valley. The flash flood took the riverside
 | 1 · Willowbank Forest · Addition | Two families on high ground. Homes and ferry swept away. Village timber stranded on the mill's raft. | Get both families into dry homes and the ferry running. | The river ferry, the millwright and the pump crank she makes on the rebuilt mill. |
 | 2 · Crystal Caverns · Subtraction | Two keepers wave from a dry ledge above a flooded gallery. | Get both keepers and their cargo out. | Twelve heatstones, six empty crested cradle boxes and both keepers at the cliff dock. |
 | 3 · The Sky Islands · Multiplication | Two distress kites over separate islands. The sky ferry is grounded with a torn wing. | Bring the pilots home and fly the stones to the castle. | A loaded ferry at the gatehouse: six boxes, two stones in each. |
-| 4 · Dragon Mountain · Division | A parent dragon with a hurt wing guards six eggs in the cold gatehouse. | Warm three nursery rooms and settle every egg. | The family heals, hatches and flies home down the route the player rebuilt. |
+| 4 · Dragon Mountain · Division | A parent dragon with a frost-stiff wing guards six eggs in the cold gatehouse. | Warm three nursery rooms and settle every egg. | The family heals, hatches and flies home down the route the player rebuilt. |
 
 **The whole trip in one picture**
 
@@ -75,7 +75,7 @@ flowchart TD
 | F2 · Mill channel | The waterfall bypasses the wheel. Lay a run of 3 + 2 trough sections from the falls to the paddles. Material comes from the mill's repair rack. | Pull the sluice handle. Water hits the bare wheel rim. The beetle lands on an empty paddle socket. The flood has washed the paddles into a heap in the shed corner. Close the sluice to fit them. |
 | F3 · Waterwheel and winch | Fit 4 + 4 paddles from the heap. Reseat the thrown towline on the drum, reopen the sluice and pull the winch lever. | The wheel turns an axle. A small gear turns a large gear on the rope drum. The drum winds the line and tows the raft to the landing. Walk onto it and unlash the cargo. The millwright starts the shed lathe from the same axle and turns a pump crank. "The cave pump always loses its crank. Take this." |
 | F4 · High boardwalk | The landing sits below the remaining house stilts. The ramp has two rails of equal length. Build each rail from a different bundle of planks that totals ten, for example 6 + 4 and 7 + 3. | Walk up the ramp. Roll the timber cart along the deck to both house plots. The same route carries families and workshop goods afterward. |
-| F5 · Two workshop homes | Choose the order. The raft carries ten deck planks (used in F4), seven replacement supports, two roof kits and two labeled workshop bundles. Each foundation still has some supports. Fill the gaps with 2 + ? = 5 and 3 + ? = 7. Each family finishes its roof from its kit. | Walk each family home as soon as its house is ready. Each family carries its own workshop bundle inside and opens its workshop below. |
+| F5 · Two workshop homes | Choose the order. The raft carries twenty deck planks in four bundles (used in F4), seven replacement supports, two roof kits and two labeled workshop bundles. Each foundation still has some supports. Fill the gaps with 2 + ? = 5 and 3 + ? = 7. Each family finishes its roof from its kit. | Walk each family home as soon as its house is ready. Each family carries its own workshop bundle inside and opens its workshop below. |
 
 | Home | Why this family matters | Its bundle from the raft | Visible effect at the landing |
 |---|---|---|---|
@@ -84,7 +84,7 @@ flowchart TD
 
 The workshop work belongs to the families. They are the village ferry crew, so they are the ones who can fix it. The child installs what they make: thread the line through the riverside guide rings, then drop the rudder onto its pins. No arithmetic screen for these. A missing part points back to its maker. Parts delivered early wait on labeled stands.
 
-**Payoff.** Both families are home when the last pennant moves. Let the child linger inside either home. With hull, rudder and line fitted, the child, the beetle, Pip and the millwright board. The millwright brings the pump crank. Pull the line to travel upstream. Two answering lantern flashes come from the cave mouth: the keepers are alive.
+**Payoff.** Both families are home when the last pennant moves. Let the child linger inside either home. With hull, rudder and line fitted, the child, the beetle and the millwright board while Pip waves from the boatyard landing. The millwright brings the pump crank. Pull the line to travel upstream. Two answering lantern flashes come from the cave mouth: the keepers are alive.
 
 **Waterwheel reality check.** One continuous sightline connects the channel outlet, paddles, axle, gears, drum, taut rope and raft. Divert only a branch of the falls. Once the raft docks, the winch disengages so the turning wheel cannot pull the raft through the dock. The boardwalk and houses use exactly the raft's cargo. No construction asks for boards from the raft before it arrives.
 
@@ -124,7 +124,7 @@ The workshop work belongs to the families. They are the village ferry crew, so t
 
 ## 4 · Dragon Mountain
 
-**"Warm every nest and bring all six babies home."** One view shows the parent dragon, all six eggs and three dark nursery towers. The parent's wing is bound and folded. It can walk but not fly. The castle has stood on the skyline since the opening scene. The player is restoring a real building, room by room.
+**"Warm every nest and bring all six babies home."** One view shows the parent dragon, all six eggs and three dark nursery towers. The parent's wing is frost-stiff and folded. It can walk but not fly. The castle has stood on the skyline since the opening scene. The player is restoring a real building, room by room.
 
 **Geography.** A raised drawbridge separates the gatehouse from the nursery across a ravine. The parent and eggs wait on the gatehouse side by its fire. The parent cannot fly the eggs across. Each nursery room has an empty heater and one double cradle socket beside it. An empty space shows wherever a part belongs.
 
@@ -136,7 +136,7 @@ The workshop work belongs to the families. They are the village ferry crew, so t
 
 **Payoff.** Walk back across the drawbridge. The parent carries two eggs at a time and follows the player to any room with open beds. The child chooses the first room, settles both eggs and opens the vent. On later trips the parent meets the child at the bridge, so each return walk is short. The first hatchling copies the beetle's head tilt. The next two press their noses to the glass. Count six distinct hatchlings reunited with the parent. No creature can be lost by closing the game.
 
-**Ending.** The warm nursery heals the parent's wing. It flies for the first time since the storm, with the hatchlings following. The family flies down the route the player rebuilt. The ferry rides the summit wind, the lift rises at the cliff and the millwright waves from the pump. The mill wheel is still turning when the village comes into view. Pip is waiting in his cooking pot with a blanket. He gives it to the smallest hatchling, who curls up in the pot. Give control back at home. The child can walk the boardwalk, enter a house, ride both ferries or visit the nursery. A celebration may follow the reunion. It never replaces it.
+**Ending.** The warm nursery thaws and loosens the parent's stiff wing. It flies for the first time since the storm, with the hatchlings following. The family flies down the route the player rebuilt. The sky ferry rides the summit wind with the keepers aboard, the lift rises at the cliff and the millwright waves from the pump. The mill wheel is still turning when the village comes into view. Pip is waiting in his cooking pot with a blanket. He gives it to the smallest hatchling, who curls up in the pot. Give control back at home. The child can walk the boardwalk, enter a house, ride both ferries or visit the nursery. A celebration may follow the reunion. It never replaces it.
 
 ## Does the route hold together?
 
@@ -148,7 +148,7 @@ The workshop work belongs to the families. They are the village ferry crew, so t
 | The pump crank | The pump wheel turns but nothing drains. | The empty crank socket. |
 | The overflow gate | Ten streams flood the four-slot pump. | Water spilling over the pump wheel. |
 | Either pilot | The ferry has no wing rib or no cargo clips. | The remaining kite and the empty control seat. |
-| The drawbridge | The cart and the parent can't reach the nursery. | The raised bridge and the parent's bound wing. |
+| The drawbridge | The cart and the parent can't reach the nursery. | The raised bridge and the parent's folded wing. |
 | One heatstone | One room stays cold. | Eleven stones across twelve places. Offer to redistribute right away. |
 | One box | One egg has no bed, and a single box won't seat. | A bare half of the double socket. |
 
@@ -159,9 +159,9 @@ These are design checks. Never take away a finished part to demonstrate a failur
 - **One objective at a time.** Keep a picture of the local rescue in the corner. Touch it to see who still needs help. When the child reaches a blocked site, show the cause in the world first. The beetle flies to it.
 - **Play between problems.** Let the child work the winch, board the raft, escort a family, ride the lift and fly the glider. These actions are the reward. They need no extra arithmetic prompt. Avoid making the child walk a long empty route twice.
 - **The numbers belong to things.** Use movable objects before symbols. Joining, taking away, making equal groups and sharing must look and feel different. A tag reading "12" on a generic crate cannot replace twelve visible objects. Accept every arrangement that actually works.
-- **Keep both girls on the same adventure.** A beginner can tap to count, match outlines, use paired bundles or deal items around a circle. A more experienced player predicts the missing quantity, makes an array or explains the inverse. For example, a child who needs smaller steps can deal the twelve stones one at a time around the three heaters. Show the same warm rooms. Track supported and independent work separately.
+- **Keep both girls on the same adventure.** A beginner can tap to count, match outlines, use paired bundles or deal items around a circle. A more experienced player predicts the missing quantity, makes an array or explains the inverse. For example, a child who needs smaller steps can deal the twelve stones one at a time around the three heaters. Show the same warm rooms. Track supported and independent work separately. Because the 17 fixed base problems are tuned for beginners, offer optional higher-tier number sets (or Classic / replayable higher-tier builds) so an older sibling stays challenged.
 - **Progress through understanding.** Start with visible quantities, then hide one quantity, then ask for a prediction on a different object. Repeat a concept in a new context when support was needed. Let a finished rescue stand. Avoid a surprise test at the exit, speed requirements or grinding the same easy sum to earn passage.
-- **Mistakes stay local.** Moving a piece is exploration. A first incorrect committed build gets a visible hint. A second different committed miss may loosen one unfastened part on the active assembly. Recover by placing it correctly. Never undo an occupied home, reopen a flood, drop a passenger, remove a stone from the expedition or threaten an egg. Save after each stable change, including partial rescues.
+- **Mistakes stay local.** Moving a piece is exploration. A first incorrect committed build gets a visible hint. A second different committed miss may loosen one unfastened part on the active assembly (unlike the prototype Crossing, which loosened a previous-stage piece—campaign builds keep the penalty on the active assembly so Deck Repair's `2 + ? = 3` visual clash does not repeat). Recover by placing it correctly. Never undo an occupied home, reopen a flood, drop a passenger, remove a stone from the expedition or threaten an egg. Save after each stable change, including partial rescues.
 - **Keep a session short enough to stop.** Treat one useful change and its consequence as a natural stopping point. On return, show the change, the person it helped and the next obstacle. Test pacing with the girls before assigning minutes or question quotas.
 
 ## Decisions from review
@@ -181,14 +181,14 @@ These are design checks. Never take away a finished part to demonstrate a failur
 | Pilots | They brought a pattern and fittings, which played like keys. | Each pilot saved a real ferry piece: the torn rib, the clip case. | The rescue now physically fixes the ferry. |
 | Boxes | Six hangar boxes that turned out to be egg-sized. | The dragon's own crested cradle boxes, carried from the caves. | A link the player carries for three worlds, not a coincidence. |
 | D2 | Heating pipes from a central hearth. | Cut. | Failed the cut test, because the stones already heat each room. |
-| Dragon | A parent with working wings needed a drawbridge. | Lightning hurt its wing. The warm nursery heals it. | Explains the drawbridge, and gives the ending its flight. |
+| Dragon | A parent with working wings needed a drawbridge. | The storm's cold stiffened its wing. The warm nursery thaws it. | Explains the drawbridge, and gives the ending its flight. |
 | Ending | "Families" (plural), and Pip's blanket had no hatchling nearby. | One dragon family flies down to the village. Pip gives the blanket there. | Consistency. |
 | Beetle | No job in the campaign. | It is the hint system and flies to the cause. | Matches "show the cause in the world first". |
 
 ## Before production
 
-1. **Playtest the existing Lantern Crossing first (F1).** Fix the value-mapped number keys and add two picture save slots first. Then watch for three things. Does the child click Stage 0's pre-selected `[1, 2]` without reading `1 + 2 = 3`? Does Stage 1 (`Make 5`) lead to choosing a pair on purpose, and to a clear recovery from the gap or overhang picture? Does Deck Repair's `2 + ? = 3` clash with the four deck sections on screen? See [the audit follow-up](audit-2026-12-16/MathMine-Audit.md#follow-up-review--lantern-crossing-kingdom--classic-status-16-december-2026).
-2. **Paper proof of F2 to F4.** Sketch them with a blue strip for water, string for the towline and a movable raft. Ask "How can we get those boards over here?" Then cover the gear and ask "Why isn't the raft moving?" At the end of World 1, ask "Why do we need to go to the caves?" If she can't trace the connection or answer the question, change the layout or the opening before commissioning motion.
+1. **Playtest the existing Lantern Crossing first (F1).** Per-child picture profiles (Who is playing?) are now built; fix the value-mapped number keys in `lantern/play.py` first. Then watch for three things. Does the child click Stage 0's pre-selected `[1, 2]` without reading `1 + 2 = 3`? Does Stage 1 (`Make 5`) lead to choosing a pair on purpose, and to a clear recovery from the gap or overhang picture? Does Deck Repair's `2 + ? = 3` clash with the four deck sections on screen? See [the audit follow-up](audit-2026-12-16/MathMine-Audit.md#follow-up-review--lantern-crossing-kingdom--classic-status-16-december-2026).
+2. **Paper proof of F2 to F4.** Sketch them with a blue strip for water, string for the towline and a movable raft. Ask "How can we get those boards over here?" Then cover the gear and ask "Why isn't the raft moving?" At the end of World 1, ask "Why do we need to go to the caves?" If she can't trace the connection or answer the question, change the layout or the opening before commissioning motion. When prototyping World 2 (`C1`) in simple shapes, also verify whether ten water streams feeding a four-slot pump wheel read cleanly at 800 × 600 without text.
 3. **Systems trace.** Trace both home orders and both pilot orders, including leaving after one rescue. Check the twelve stones and six boxes at every handoff and all six eggs after a reload. Make sure no repeated trip creates extra supplies or passengers.
 4. **Compatibility.** Keep the Classic world keys and saves as they are. The new forest teaches addition and must not be mapped onto Classic's multiplication forest.
 
@@ -250,7 +250,7 @@ This list is for the animation chat. It follows the asset conventions in the pro
 | `mill.towline_taut` | Towline goes from slack (sag) to taut (straight) as the drum takes it up. | 300 ms |
 | `mill.raft_tow` | The raft travels along the river to the landing, bobbing. The wake trails behind it. | Speed tied to the drum. Bob 2 px over 1.2 s. |
 | `mill.winch_disengage` | The clutch kicks out when the raft docks. The drum stops while the wheel keeps turning. | 150 ms, plus a 2 px raft bump |
-| `raft.unlash` | Lashings fall away and the cargo stacks show: ten planks, seven supports, two roof kits, two labeled bundles. | 400 ms |
+| `raft.unlash` | Lashings fall away and the cargo stacks show: twenty planks, seven supports, two roof kits, two labeled bundles. | 400 ms |
 | `mill.crank_handover` | After `millwright.lathe`, the crank arcs into the hero's bag like a pickup. | Pickup timing |
 
 ### F4 · High boardwalk
@@ -277,7 +277,7 @@ This list is for the animation chat. It follows the asset conventions in the pro
 | `ferry.line_thread` | The child threads the coil through the riverside guide rings. Each ring catches. | 120 ms per ring, brass tick |
 | `ferry.rudder_fit` | The rudder drops onto its pins. | 200 ms drop, 80 ms settle |
 | `ferry.part_stand` | Labeled stands at the dock show an empty outline, then fill when a part is delivered early. | 200 ms |
-| `ferry.board` | Hero, beetle, Pip and millwright step aboard. The ferry dips 2 px for each. | 150 ms per boarder |
+| `ferry.board` | Hero, beetle and millwright step aboard while Pip waves from the dock. The ferry dips 2 px for each. | 150 ms per boarder |
 | `ferry.haul_upstream` | The child pulls the line and the ferry moves upstream against the current. The line pull is a loop. | 4-frame pull loop. Ferry travel uses the scene clock. |
 
 **Not in World 1.** No animation that removes a finished home, part or passenger. Misses may loosen only an unfastened part on the active assembly, using the existing breakaway beat.

@@ -110,3 +110,7 @@ All 15 automated tests pass (`python -B -m unittest discover -s tests -v`), but 
 1. **Quick polish on the live Lantern build** — map number keys by displayed value rather than index, fix Kingdom's hidden miss-warning and 80 px arrow glide (if keeping Kingdom as a showcase), and visually distinguish permanent bank abutments from the 3 buildable spans during Crossing Deck Repair.
 2. **Add 2-slot picture profiles** — isolate siblings' checkpoints before expanding content.
 3. **Run one child playtest session on Crossing** before committing to the 4-world campaign, and make an explicit keep-or-retire decision on Classic Mode (fixing its P0 unlock/difficulty/multiplication bugs and `crafting_ui.py` text overlap if kept).
+
+### Update · After profiles & Classic Tickets 01–03 (16 December 2026)
+
+Per-child profiles ([systems/profiles.py](../../systems/profiles.py), [ui/profile_ui.py](../../ui/profile_ui.py)) and Classic Tickets 01–03 ([systems/progress.py](../../systems/progress.py), [systems/supply.py](../../systems/supply.py), atomic saves with backup, coaching without penalty, confirmed portals, sequential unlocks, 46/46 tests passing) are now implemented. The `lantern/` items above (value-mapped number keys, Kingdom hidden undo warning & 80 px glide, Deck Repair visual) remain open before the child playtest.
