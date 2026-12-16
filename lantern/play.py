@@ -201,7 +201,9 @@ def overlay(s, g):
             prompt = 'Cross the bridge to meet your friend'
         elif stage < 3:
             if near(g.cell) and len(g.bag) >= 2:
-                prompt = 'Space   •   Build ' + ('the '+ PARTS[stage].lower() if stage != 2 else 'posts')
+                prompt = 'Space   •   ' + (
+                    'Repair the '+PARTS[stage-1].lower() if g.repairing else
+                    'Build the '+PARTS[stage].lower() if stage != 2 else 'Build posts')
             elif len(g.bag) >= 2:
                 prompt = 'Go to the bridge   •   Space'
             elif not g.steps or g.now-g.changed > 4000:
@@ -280,8 +282,8 @@ def keydown(g, key):
             g.focus = (g.focus-1)%count
         elif key in (pg.K_RETURN,pg.K_SPACE):
             return activate(g,g.focus)
-        elif g.mode == 'tray' and pg.K_1 <= key < pg.K_1+len(g.choices):
-            activate(g,key-pg.K_1)
+        elif g.mode == 'tray' and key-pg.K_0 in g.choices:
+            activate(g,g.choices.index(key-pg.K_0))  # the number on the stone
 
 
 def click(g, point):

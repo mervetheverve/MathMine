@@ -84,7 +84,7 @@ class KingdomTests(unittest.TestCase):
             g.update(2000)
             for i in range(2):
                 q = g.court.task
-                keydown(g,pg.K_1+q.choices.index(q.answer))
+                keydown(g,pg.K_0+q.answer)
                 g.update(200)
             self.assertEqual(g.court.levels[site],2)
         keydown(g,pg.K_RETURN)
@@ -108,6 +108,9 @@ class KingdomTests(unittest.TestCase):
         self.assertEqual(c.misses[TREE],1)
         self.game = Scene(self.path)
         self.visit(TREE)
+        self.assertEqual(self.game.court.failed,first)  # the warning is back on show
+        click(self.game,answer_rect(first).center)
+        self.assertEqual(self.game.court.levels,[1,2,0])
         click(self.game,answer_rect(second).center)
         self.assertEqual(self.game.court.levels,[0,2,0])
         self.assertTrue(self.game.court.dropped)
@@ -115,6 +118,50 @@ class KingdomTests(unittest.TestCase):
         self.solve()
         self.assertEqual(self.game.court.misses[TREE],0)
         self.assertEqual(self.game.court.levels,[1,2,0])
+
+    def test_reopening_keeps_the_warning(self):
+        self.visit(TREE)
+        self.solve()
+        c = self.game.court
+        wrong = next(i for i,n in enumerate(c.task.choices) if n!=c.task.answer)
+        c.answer(self.game,wrong)
+        keydown(self.game,pg.K_ESCAPE)
+        self.visit(TREE)
+        self.assertEqual(c.failed,wrong)
+        c.answer(self.game,wrong)
+        self.assertEqual((c.levels[TREE],c.misses[TREE]),(1,1))
+
+    def test_old_save_drops_a_miss_it_cannot_show(self):
+        g = Scene()
+        g.restore(dict(bag=[],splits=[1,1,2],crossed=True,
+                       kingdom=dict(levels=[1,0,0],misses=[1,0,0])))
+        self.assertEqual(g.court.misses,[0,0,0])
+
+    def test_number_keys_pick_the_number_shown(self):
+        self.visit(TREE)
+        c = self.game.court
+        self.assertEqual(c.task.choices,(3,4,5))
+        keydown(self.game,pg.K_1)
+        self.assertEqual((c.misses[TREE],c.phase),(0,'puzzle'))
+        keydown(self.game,pg.K_4)
+        self.assertEqual(c.levels[TREE],1)
+
+    def test_keys_stop_on_release_and_locked_castle_says_so(self):
+        g = self.game
+        c = g.court
+        x = c.pos[0]
+        g.update(100,0)
+        self.assertGreater(c.pos[0],x)
+        self.assertTrue(c.walking)
+        stopped = c.pos
+        g.update(500)
+        self.assertEqual(c.pos,stopped)
+        self.assertFalse(c.walking)
+        click(g,(400,200))
+        self.assertIsNone(c.destination)
+        self.assertGreater(c.locked_until,c.now)
+        self.painter.draw(self.screen,g)
+        overlay(self.screen,g)
 
     def test_demo_has_no_save_path(self):
         g = Scene.preview()

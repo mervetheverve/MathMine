@@ -115,6 +115,16 @@ def deck(s, x, y, grouped=None):
         box(s, CYAN if grouped else GOLD, (x+5, y+59, 54, 2))
 
 
+def abutment(s, x, y):
+    """Stone bank ends. Only the three spans between them are timber to count."""
+    box(s, INK, (x, y+5, 64, 68), 3)
+    box(s, '#4b4a63', (x+2, y+2, 60, 68), 2)
+    for row in range(4):
+        for a,b in ((2,30),(34,28)) if row%2 else ((2,18),(22,24),(48,14)):
+            box(s, '#8d8aa3', (x+a, y+2+row*16, b, 14), 3)
+            line(s, '#b9b5c9', (x+a+3,y+3+row*16), (x+a+b-4,y+3+row*16))
+
+
 def cord(s, x, y, mint=False, sag=7):
     points = [(x+i, y+round(sag*sin(i*pi/64))) for i in range(0,65,4)]
     for delta, col, w in ((2, INK, 7),(0,BROWN,6),(0,'#67d4ac' if mint else '#f9b846',4),(-1,LIGHT,1)):
@@ -181,7 +191,7 @@ class Painter:
         boards_lost = g.damage if stage == 1 else 0
         ropes_lost = g.damage if stage == 2 else 0
         for x in (384,640):
-            deck(s, x, 320)
+            abutment(s, x, 320)
         for i in range(3):
             x = 448+i*64
             if (stage and i < 3-boards_lost) or i < n:

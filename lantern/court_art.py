@@ -331,7 +331,7 @@ class CourtyardArt:
 
     def actors(self,s,c,t,painter,reduced):
         x,y=point(*c.pos)
-        moving = bool(c.destination) and not reduced
+        moving = bool(c.destination or c.walking) and not reduced
         row = (0,1,2,0)[c.facing]
         frame = row*4
         if moving:
@@ -387,7 +387,10 @@ def court_overlay(s,g,button):
         for i in (TREE,MILL,CASTLE):
             if c.levels[i]<2 and (i!=CASTLE or c.unlocked):
                 button(s,label_rect(i),NAMES[i],gold=True)
-        if c.hatched:
+        if c.now < c.locked_until:
+            label='Castle locked. Finish the '+('mill' if c.levels[TREE]==2 else
+                   'tree' if c.levels[MILL]==2 else 'tree and mill')
+        elif c.hatched:
             label='Replay the lantern festival'
         elif c.complete:
             label='Wake the dragon egg'

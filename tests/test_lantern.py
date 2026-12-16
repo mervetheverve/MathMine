@@ -91,6 +91,36 @@ class CrossingTests(unittest.TestCase):
         g.update(800)
         self.assertEqual(len(g.ground),4)
 
+    def test_number_keys_pick_the_number_on_the_stone(self):
+        g = self.g
+        g.restore(dict(splits=[1],bag=[2,1,4,3]))
+        g.cell = g.origin = (11,10)
+        g.station()
+        keydown(g,pg.K_1)
+        keydown(g,pg.K_4)
+        self.assertEqual(g.selected,[1,4])
+        keydown(g,pg.K_RETURN)
+        self.assertEqual(g.splits,[1,1])
+        g.reset()
+        g.restore(dict(splits=[1],bag=[3,4]))
+        g.cell = g.origin = (11,10)
+        g.station()
+        keydown(g,pg.K_1)  # that stone is not in the bag
+        self.assertEqual(g.selected,[])
+
+    def test_leaving_a_repair_still_says_repair(self):
+        from unittest.mock import patch
+        g = self.g
+        g.restore(dict(splits=[1],bag=[1,2,3,4],misses=2,pending_split=2))
+        self.assertTrue(g.repairing)
+        escape(g)
+        g.update(5000)
+        with patch('lantern.play.text') as text:
+            self.draw()
+        said = [str(c.args[1]) for c in text.call_args_list]
+        self.assertIn('Space   •   Repair the deck',said)
+        self.assertFalse([s for s in said if 'Build the rope' in s])
+
     def test_save_during_motion_and_pause(self):
         self.start()
         g = self.g

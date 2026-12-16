@@ -57,14 +57,18 @@ class Court:
         self.site = None
         self.now = self.began = 0
         self.focus = 0
+        self.walking = False
         self.failed = None
+        self.missed = [None,None,None]  # last wrong choice at each site
+        self.locked_until = 0
         self.arrival = 0
         self.dropped = False
         self.dragon = (492, 376)
         self.beetle = (345, 417)
 
     def record(self):
-        return dict(levels=self.levels, misses=self.misses, hatched=self.hatched)
+        return dict(levels=self.levels, misses=self.misses, missed=self.missed,
+                    hatched=self.hatched)
 
     def restore(self, data):
         if not isinstance(data, dict):
@@ -77,6 +81,13 @@ class Court:
             setattr(self,name,values.copy())
         if self.levels[CASTLE] and not self.unlocked:
             raise ValueError
+        missed = data.get('missed')
+        for site in range(3):
+            choice = missed[site] if isinstance(missed,list) and len(missed) == 3 else None
+            if type(choice) is int and 0 <= choice <= 2 and self.misses[site]:
+                self.missed[site] = choice
+            else:
+                self.misses[site] = 0  # never hold a miss the child cannot see
         self.hatched = bool(data.get('hatched')) and self.complete
 
     @property
@@ -115,7 +126,10 @@ class Court:
         self.focus = 0
 
     def visit(self, site):
-        if self.phase != 'roam' or (site == CASTLE and not self.unlocked):
+        if self.phase != 'roam':
+            return
+        if site == CASTLE and not self.unlocked:
+            self.locked_until = self.now+2300
             return
         self.site = site
         self.destination = SPOTS[site]
@@ -141,6 +155,7 @@ class Court:
             g.cue('chime')
         else:
             self.begin('puzzle')
+            self.failed = self.missed[self.site]  # keep the warning on show
             g.cue('select')
 
     def answer(self,g,i):
@@ -149,11 +164,12 @@ class Court:
         self.focus = i
         site = self.site
         if self.task.choices[i] != self.task.answer:
-            self.failed = i
+            self.failed = self.missed[site] = i
             self.misses[site] = min(2,self.misses[site]+1)
             if self.misses[site] == 2 and self.levels[site]:
                 # Only the unfinished local stage unbuilds. Other sites are safe.
                 self.levels[site] -= 1
+                self.misses[site], self.missed[site] = 0, None
                 self.dropped = True
                 self.begin('reveal')
                 g.cue('loose')
@@ -161,7 +177,7 @@ class Court:
                 g.cue('miss')
         else:
             self.levels[site] += 1
-            self.misses[site] = 0
+            self.misses[site], self.missed[site] = 0, None
             self.dropped = False
             self.begin('reveal')
             g.cue('chime')
@@ -200,8 +216,8 @@ class Court:
         elif self.phase == 'puzzle':
             if k in (pg.K_LEFT,pg.K_RIGHT,pg.K_TAB):
                 self.focus = (self.focus+(-1 if k == pg.K_LEFT else 1))%3
-            elif pg.K_1 <= k <= pg.K_3:
-                self.answer(g,k-pg.K_1)
+            elif k-pg.K_0 in self.task.choices:
+                self.answer(g,self.task.choices.index(k-pg.K_0))
             elif action:
                 self.answer(g,self.focus)
         elif self.phase == 'egg' and action:
@@ -235,19 +251,22 @@ class Court:
         elif x>583 and y<355:
             self.visit(MILL)
         elif 232<=x<=583 and y<315:
-            self.visit(CASTLE if self.unlocked else self.next_site)
+            self.visit(CASTLE)
         else:
             self.site = None
             self.destination = (max(96,min(x,589)),max(336,min(y,482)))
 
     def update(self,g,dt,direction):
         self.now += dt
+        self.walking = self.phase == 'roam' and direction is not None
         if self.phase == 'roam':
-            if direction is not None:
+            if self.walking:
+                # Keys move the hero only while held. Clicks set a destination.
                 dx,dy = ((1,0),(0,1),(0,-1),(-1,0))[direction]
-                self.site = None
-                self.destination = (min(589,max(96,self.pos[0]+80*dx)),
-                                    min(482,max(336,self.pos[1]+80*dy)))
+                self.site = self.destination = None
+                self.facing = direction
+                self.pos = (min(589,max(96,self.pos[0]+dx*.235*dt)),
+                            min(482,max(336,self.pos[1]+dy*.235*dt)))
             if self.destination:
                 dx, dy = (b-a for a,b in zip(self.pos,self.destination))
                 self.facing = (0 if dx>0 else 3) if abs(dx)>abs(dy) else (1 if dy>0 else 2)
