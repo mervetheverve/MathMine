@@ -1,5 +1,13 @@
 # MathMine · Visual production handoff
 
+## 16 December 2026 | 08 | Campaign plan locked
+
+**Start with [The night the river rose](../Campaign-Plan.md), Draft 2.** Gabe approved the route after review. This entry replaces 07's "What changes in the draft" and "Next review" paragraphs. The design rule and compatibility notes in 07 still apply. No game, save format, asset or installer changes in entry 08. Entry 06 remains the source build reference.
+
+**What the locked route changes for art.** The opening adds the millwright naming the three cold castle windows. World 1 has two homes, not three: Pip's boatyard loft (hull and rudder) and the rope maker's treehouse (haul line). The raft also carries two labeled workshop bundles. After F3 the mill lathe turns a pump crank that the player carries to the caves. In World 2 the grate and bypass gate are one build, and the pump's stream also drives the lift. In World 3 the launch rail is folded into the glider build, and each pilot flies home with a ferry piece (the torn rib, the clip case). World 4 drops the heating pipes. The parent dragon has a bound wing, which heals in the ending. The six boxes are the dragon's crested cradle boxes, stacked on the keepers' cart from World 2 onward. The lantern beetle is the hint system: it flies to the broken link and pulses. The plan's "Decisions from review" table lists every change by step.
+
+**Animation scope.** The plan ends with the exact World 1 animation list, grouped by build, with the existing beats to reuse. Do not start World 2 to 4 animation. Animate each World 1 beat only after its action works with simple shapes. Playtest the existing Lantern Crossing first (plan, "Before production", item 1).
+
 ## 16 December 2026 | 07 | Campaign design review
 
 **Start with [The night the river rose](../Campaign-Plan.md).** Gabe requested a plan for peer review before further development. Current work stops at the proposal. No game, save format, asset or installer changes in entry 07. Entry 06 remains the source build reference.

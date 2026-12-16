@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign design under review.** Read [the four-world rescue plan](docs/Campaign-Plan.md) and [handoff entry 07](docs/art-direction/Handoff.md) before designing more levels or animation. The playable builds below still follow the prototype route.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 08](docs/art-direction/Handoff.md) before designing more levels or animation. The playable builds below still follow the prototype route.
 
 ## Install on another Windows PC
 
