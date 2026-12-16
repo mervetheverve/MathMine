@@ -2,6 +2,7 @@
 import os
 import math
 import random
+from uuid import uuid4
 import pygame
 from settings import (
     TILE_SIZE, WALL_HEIGHT,
@@ -26,9 +27,11 @@ TIER_COLORS = {
 class NumberBlock(pygame.sprite.Sprite):
     """A collectible number block in the world."""
 
-    def __init__(self, x, y, value, tier=1):
+    def __init__(self, x, y, value, tier=1, uid=None):
         super().__init__()
         self.value = value
+        self.uid = uid or uuid4().hex
+        self.tile = x // TILE_SIZE, y // TILE_SIZE
         self.tier = min(tier, 3)
         self.size = 30
         glow = 4  # extra padding for glow
@@ -347,6 +350,7 @@ class HintStone(pygame.sprite.Sprite):
             (self.size, self.size + 8),
             COLOR_HINT)
         self._build_image()
+        self.rect.topleft = x, y
 
     def _build_image(self):
         self.image = pygame.Surface((self.size, self.size + 8), pygame.SRCALPHA)

@@ -1,5 +1,4 @@
 """Blueprint system - structures the player builds by solving math."""
-import random
 from dataclasses import dataclass
 
 
@@ -8,8 +7,9 @@ class Slot:
     """A single slot in a blueprint that needs a target value."""
     label: str
     target: int
+    tier: int = 1  # fixed when issued, so later tier changes cannot revalue it
     filled: bool = False
-    credited: bool = False
+    credited: bool = False  # already rewarded once
 
 
 class Blueprint:
@@ -18,37 +18,36 @@ class Blueprint:
     def __init__(self, bp_id, name, slots_data):
         self.bp_id = bp_id
         self.name = name
-        self.slots = [Slot(s['label'], s['target']) for s in slots_data]
+        self.slots = [Slot(s['label'], s['target'], s.get('tier', 1))
+                      for s in slots_data]
+        self._clear_support()
 
+    def _clear_support(self):
+        """Help for the active slot. It survives closing the tray and saving."""
         self.misses = 0
+        self.tried = []
+        self.advice = ''
 
-    def miss(self):
-        """Allow a first miss, then undo at most two parts of this blueprint."""
-        self.misses += 1
-        if self.misses < 2 or sum(s.credited and not s.filled for s in self.slots) >= 2:
+    def miss(self, fact):
+        """Count a wrong equation once. Returns True if it is a new one."""
+        if fact in self.tried:
             return False
-        for slot in reversed(self.slots):
-            if slot.filled:
-                slot.filled = False
-                slot.credited = True
-                return True
-        return False
+        self.tried.append(fact)
+        self.misses += 1
+        return True
 
-    def fill_slot(self, value):
-        """Try to fill the first unfilled slot matching the value.
-        Returns the slot index if filled, or -1 if no match."""
-        for i, slot in enumerate(self.slots):
-            if not slot.filled and slot.target == value:
-                slot.filled = True
-                return i
-        return -1
+    def fill(self, slot):
+        slot.filled = True
+        self._clear_support()
+
+    def next_slot(self):
+        """The slot being built now, or None."""
+        return next((s for s in self.slots if not s.filled), None)
 
     def get_next_target(self):
         """Get the next unfilled slot's target value, or None."""
-        for slot in self.slots:
-            if not slot.filled:
-                return slot.target
-        return None
+        slot = self.next_slot()
+        return slot.target if slot else None
 
     def get_unfilled_slots(self):
         """Get all unfilled slots."""
@@ -57,31 +56,27 @@ class Blueprint:
     def is_complete(self):
         return all(s.filled for s in self.slots)
 
-    def reset(self):
-        self.misses = 0
-        for slot in self.slots:
-            slot.filled = False
-            slot.credited = False
-
     def serialize(self):
         return {
             'id': self.bp_id,
             'name': self.name,
             'misses': self.misses,
-            'slots': [{'label': s.label, 'target': s.target, 'filled': s.filled,
-                       'credited': s.credited or s.filled}
+            'tried': self.tried,
+            'advice': self.advice,
+            'slots': [{'label': s.label, 'target': s.target, 'tier': s.tier,
+                       'filled': s.filled, 'credited': s.credited or s.filled}
                       for s in self.slots],
         }
 
     @classmethod
     def deserialize(cls, data):
-        bp = cls(data['id'], data['name'],
-                 [{'label': s['label'], 'target': s['target']}
-                  for s in data['slots']])
-        bp.misses = data.get('misses', 0)
-        for i, s in enumerate(data['slots']):
-            bp.slots[i].filled = s.get('filled', False)
-            bp.slots[i].credited = s.get('credited', bp.slots[i].filled)
+        bp = cls(data['id'], data['name'], data['slots'])
+        bp.misses = int(data.get('misses', 0))
+        bp.tried = list(data.get('tried', []))
+        bp.advice = str(data.get('advice', ''))
+        for slot, s in zip(bp.slots, data['slots']):
+            slot.filled = bool(s.get('filled', False))
+            slot.credited = bool(s.get('credited', slot.filled))
         return bp
 
 
@@ -133,7 +128,7 @@ def create_blueprint_from_template(template, difficulty, operation='+'):
     targets = difficulty.generate_blueprint_targets(
         len(template['labels']), operation)
     slots_data = [
-        {'label': label, 'target': target}
+        {'label': label, 'target': target, 'tier': difficulty.current_tier}
         for label, target in zip(template['labels'], targets)
     ]
     return Blueprint(template['id'], template['name'], slots_data)

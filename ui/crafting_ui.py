@@ -66,8 +66,7 @@ class CraftingUI:
 
             # Submit button
             if self.submit_rect.collidepoint(mx, my):
-                if len(self.selected_blocks) >= 2 and self.result is not None:
-                    return 'submit'
+                return 'submit'
 
             # Inventory slot clicks
             for i, rect in enumerate(self.slot_rects):
@@ -90,8 +89,7 @@ class CraftingUI:
             if event.key == pygame.K_ESCAPE:
                 return 'close'
             elif event.key == pygame.K_RETURN:
-                if len(self.selected_blocks) >= 2 and self.result is not None:
-                    return 'submit'
+                return 'submit'  # the game explains picks that cannot work
 
         return None
 
@@ -121,6 +119,17 @@ class CraftingUI:
                     break  # only check the first unfilled slot
         return None
 
+    def _wrap(self, text, width):
+        """Split text into lines that fit."""
+        lines = ['']
+        for word in text.split():
+            longer = f'{lines[-1]} {word}'.strip()
+            if self.font_small.size(longer)[0] <= width:
+                lines[-1] = longer
+            else:
+                lines.append(word)
+        return lines
+
     def flash(self, flash_type):
         """Trigger a flash effect."""
         self.flash_type = flash_type
@@ -143,7 +152,7 @@ class CraftingUI:
             surface.blit(flash_surf, (0, 0))
 
         # Main panel
-        panel_w, panel_h = 500, 420
+        panel_w, panel_h = 500, 450
         panel_x = (SCREEN_WIDTH - panel_w) // 2
         panel_y = (SCREEN_HEIGHT - panel_h) // 2
         panel = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
@@ -176,17 +185,15 @@ class CraftingUI:
                              (panel_x + (panel_w - target_text.get_width()) // 2,
                               panel_y + 50))
 
-                if blueprint.misses:
-                    msg = ('First miss is free. Try again!' if blueprint.misses == 1
-                           else 'A part came loose. Rebuild it!' if slot.credited
-                           else 'Try another pair.')
-                    advice = self.font_small.render(msg,True,COLOR_UI_TEXT)
-                    surface.blit(advice, (panel_x+panel_w//2-advice.get_width()//2,panel_y+78))
+                for i, line in enumerate(self._wrap(blueprint.advice, panel_w - 40)):
+                    advice = self.font_small.render(line, True, COLOR_UI_TEXT)
+                    surface.blit(advice, (panel_x + (panel_w - advice.get_width()) // 2,
+                                          panel_y + 78 + i * 20))
 
         # Inventory blocks
         inv_label = self.font_small.render('Your Blocks:', True,
                                            (180, 180, 180))
-        surface.blit(inv_label, (panel_x + 20, panel_y + 85))
+        surface.blit(inv_label, (panel_x + 20, panel_y + 122))
 
         # Show help message if inventory is empty
         if inventory.count() == 0:
@@ -194,19 +201,19 @@ class CraftingUI:
                 'Go collect number blocks first!', True, (255, 180, 80))
             surface.blit(empty_msg,
                          (panel_x + (panel_w - empty_msg.get_width()) // 2,
-                          panel_y + 140))
+                          panel_y + 170))
             arrow_msg = self.font_small.render(
                 'Walk over the numbered tiles in the world',
                 True, (150, 150, 150))
             surface.blit(arrow_msg,
                          (panel_x + (panel_w - arrow_msg.get_width()) // 2,
-                          panel_y + 170))
+                          panel_y + 200))
 
         self.slot_rects = []
         slot_size = 52
         cols = 4
         start_x = panel_x + (panel_w - cols * (slot_size + 10) + 10) // 2
-        start_y = panel_y + 110
+        start_y = panel_y + 146
 
         for i in range(inventory.count()):
             col = i % cols
@@ -241,8 +248,7 @@ class CraftingUI:
                 surface.blit(order_text, (rect.x + 3, rect.y + 2))
 
         # Operation buttons
-        op_y = start_y + ((inventory.count() // cols + 1) * (slot_size + 10)) + 10
-        op_y = max(op_y, panel_y + 250)
+        op_y = panel_y + 276
         self.op_rects = {}
         op_list = operations
         op_start_x = panel_x + panel_w // 2 - len(op_list) * 35
@@ -263,7 +269,7 @@ class CraftingUI:
             surface.blit(text, text_rect)
 
         # Result display
-        result_y = op_y + 55
+        result_y = op_y + 48
         if len(self.selected_blocks) >= 2:
             values = [inventory.items[idx].value
                       for idx in self.selected_blocks
@@ -289,8 +295,7 @@ class CraftingUI:
             btn_w, btn_h = 140, 38
             self.submit_rect = pygame.Rect(
                 panel_x + (panel_w - btn_w) // 2, submit_y, btn_w, btn_h)
-            can_submit = self.result is not None
-            btn_color = (46, 160, 100) if can_submit else (70, 70, 85)
+            btn_color = (46, 160, 100) if self.result is not None else (70, 70, 85)
             pygame.draw.rect(surface, btn_color, self.submit_rect,
                              border_radius=8)
             pygame.draw.rect(surface, COLOR_UI_BORDER, self.submit_rect, 2,
@@ -303,9 +308,8 @@ class CraftingUI:
                           self.submit_rect.y + 8))
         else:
             self.submit_rect = pygame.Rect(0, 0, 0, 0)
-            op_names = ' or '.join(_op_display(o) for o in operations)
             hint = self.font_small.render(
-                f'Click 2-4 blocks, then press Enter',
+                'Click 2-4 blocks, then press Enter',
                 True, (140, 140, 140))
             surface.blit(hint,
                          (panel_x + (panel_w - hint.get_width()) // 2,

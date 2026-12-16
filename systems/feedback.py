@@ -1,111 +1,55 @@
-"""Feedback system - 3-level hint escalation."""
+"""Feedback system - praise, and coaching that never takes anything away."""
+from systems.crafting import SYMBOLS, compute
 
 
 class FeedbackData:
-    """Data for rendering feedback to the player."""
+    """A short celebration popup."""
 
-    def __init__(self, feedback_type, message, detail=None):
-        self.feedback_type = feedback_type  # 'correct', 'wrong_show', 'wrong_decompose', 'wrong_example'
+    def __init__(self, message, detail=''):
         self.message = message
-        self.detail = detail or {}
+        self.detail = detail
 
 
-def generate_feedback(result, target, attempt_number, operation='+'):
-    """Generate feedback based on the attempt.
+def explain_invalid(values, operation):
+    """Say why these stones cannot be combined in this order."""
+    total = values[0]
+    for value in values[1:]:
+        result = compute(total, value, operation)
+        if result is None:
+            if operation == '-':
+                return (f"You can't take {value} away from {total}. "
+                        'Pick the bigger number first.')
+            if value == 0:
+                return "You can't share into 0 groups. Pick another stone."
+            return (f'{total} shared into {value} groups leaves {total % value} '
+                    'over. Find stones that share evenly.')
+        total = result
+    return ''
 
-    attempt_number: 1, 2, or 3+
-    Returns a FeedbackData object.
-    """
-    if result == target:
-        return FeedbackData(
-            'correct',
-            'Correct!',
-            {'target': target, 'result': result}
-        )
 
-    if attempt_number == 1:
-        # Level 1: Show what was produced vs needed
-        return FeedbackData(
-            'wrong_show',
-            f'You made {result}. The slot needs {target}.',
-            {'result': result, 'target': target}
-        )
+def guide(pair, bag, operation, target):
+    """Worked example made from stones the player really has or can reach."""
+    equation = f'{pair[0].value} {SYMBOLS[operation]} {pair[1].value}'
+    held = {item.uid for item in bag}
+    missing = [str(s.value) for s in pair if s.uid not in held]
+    if missing:
+        return f'Collect {" and ".join(missing)}, then try {equation} to make {target}.'
+    return f'Try {equation} to make {target}.'
 
-    elif attempt_number == 2:
-        # Level 2: Decomposition hint
-        hint = _decomposition_hint(target, operation)
-        return FeedbackData(
-            'wrong_decompose',
-            f'Hint: {hint}',
-            {'result': result, 'target': target, 'hint': hint}
-        )
 
+def coach(result, blueprint, pair, bag, operation):
+    """Advice for a wrong total. Help grows with each different miss."""
+    slot = blueprint.next_slot()
+    later = next((s for s in blueprint.slots
+                  if s is not slot and not s.filled and s.target == result), None)
+    if later:
+        text = f'{result} fits the {later.label} later. The {slot.label} needs {slot.target}.'
     else:
-        # Level 3: Worked example of a similar problem
-        example = _worked_example(target, operation)
-        return FeedbackData(
-            'wrong_example',
-            f'Let me show you: {example}',
-            {'result': result, 'target': target, 'example': example}
-        )
-
-
-def _decomposition_hint(target, operation):
-    """Generate a decomposition hint for a target value."""
-    if operation == '+':
-        if target <= 10:
-            a = target // 2
-            b = target - a
-            return f'Try breaking {target} into {a} and {b}'
-        else:
-            a = 10
-            b = target - 10
-            return f'Think: {a} + {b} = {target}'
-    elif operation == '-':
-        a = target + 3
-        return f'Try starting from {a} and taking away 3'
-    elif operation == '*':
-        # Find smallest factor pair
-        for f in range(2, target + 1):
-            if target % f == 0:
-                return f'Think: {f} groups of {target // f} = {target}'
-        return f'The answer is {target}'
-    elif operation == '/':
-        # target is the quotient — hint about sharing
-        return f'Think about sharing equally to get {target}'
-    return f'The answer is close to {target}'
-
-
-def generate_penalty_feedback(charge_lost, charge_remaining):
-    """Generate feedback for a wrong-answer penalty."""
-    msg = f'Portal energy lost! (-{int(charge_lost)})'
-    return FeedbackData(
-        'penalty',
-        msg,
-        {'charge_lost': charge_lost, 'charge_remaining': charge_remaining}
-    )
-
-
-def _worked_example(target, operation):
-    """Generate a worked example for a similar problem."""
-    if operation == '+':
-        similar = target + 1 if target > 2 else target + 2
-        a = similar // 2
-        b = similar - a
-        return f'{a} + {b} = {similar}. Now try to make {target}!'
-    elif operation == '-':
-        a = target + 2
-        b = 2
-        return f'{a} - {b} = {target}. Now try your problem!'
-    elif operation == '*':
-        # Use a nearby easy product
-        for f in range(2, 6):
-            if target % f == 0:
-                other = target // f
-                return f'{f} x {other} = {target}. Can you find the right pair?'
-        return f'2 x {target // 2} is close. Try different numbers!'
-    elif operation == '/':
-        # Show a clean division example
-        easy_div = target * 2
-        return f'{easy_div} ÷ 2 = {target}. Now try your problem!'
-    return f'The answer is {target}'
+        gap = abs(result - slot.target)
+        text = (f'That makes {result}. It is {gap} too '
+                f'{"many" if result > slot.target else "few"}.')
+    if blueprint.misses == 2:
+        text += ' Keep one stone and swap the other.'
+    elif blueprint.misses > 2 and pair:
+        text += ' ' + guide(pair, bag, operation, slot.target)
+    return text

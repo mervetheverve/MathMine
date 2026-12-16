@@ -10,7 +10,7 @@ This is an unsigned personal build for conventional 64-bit Windows 10/11 PCs wit
 
 ## Saves and updates
 
-Each Windows user has one local crossing and one Classic checkpoint. Back up **%LOCALAPPDATA%\MathMine\saves** before moving PCs. There is no cloud sync. Close the game before installing an updated build. Run setup again from the same Windows account. Setup points the icon at the new version and keeps saves separate. Older builds remain in **%LOCALAPPDATA%\MathMine\versions**.
+Each Windows user has local player profiles, each with its own crossing and Classic save. Back up **%LOCALAPPDATA%\MathMine\saves** before moving PCs. There is no cloud sync. Close the game before installing an updated build. Run setup again from the same Windows account. Setup points the icon at the new version and keeps saves separate. Older builds remain in **%LOCALAPPDATA%\MathMine\versions**.
 
 To remove the game while keeping progress, close it, remove the MathMine desktop shortcut and remove only the versions folder inside **%LOCALAPPDATA%\MathMine**. To repair a damaged build, rename the versions folder and rerun setup. If the launcher detects an error, look for **%LOCALAPPDATA%\MathMine\startup-error.txt**.
 

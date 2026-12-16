@@ -16,7 +16,7 @@ class MenuUI:
         self.font_small = pygame.font.SysFont('arial', 14)
         self.button_rects = {}
 
-    def draw_title(self, surface, has_save=False):
+    def draw_title(self, surface, has_save=False, confirm_new=False, notice=''):
         """Draw the title screen."""
         surface.fill((25, 30, 40))
 
@@ -35,16 +35,17 @@ class MenuUI:
         btn_x = (SCREEN_WIDTH - btn_w) // 2
         start_y = 280
 
-        # New Game button
-        new_rect = pygame.Rect(btn_x, start_y, btn_w, btn_h)
-        self.button_rects['new_game'] = new_rect
-        self._draw_button(surface, new_rect, 'New Game')
+        # Continue comes first so a saved game is the easy choice
+        names = [('continue', 'Continue')] if has_save else []
+        names.append(('new_game', 'Really start over?' if confirm_new else 'New Game'))
+        for i, (action, label) in enumerate(names):
+            rect = pygame.Rect(btn_x, start_y + i * 70, btn_w, btn_h)
+            self.button_rects[action] = rect
+            self._draw_button(surface, rect, label)
 
-        # Continue button (only if save exists)
-        if has_save:
-            cont_rect = pygame.Rect(btn_x, start_y + 70, btn_w, btn_h)
-            self.button_rects['continue'] = cont_rect
-            self._draw_button(surface, cont_rect, 'Continue')
+        if notice:
+            text = self.font_subtitle.render(notice, True, (255, 220, 100))
+            surface.blit(text, ((SCREEN_WIDTH - text.get_width()) // 2, 235))
 
         # Version info
         ver = self.font_small.render('MathCraft v1.0 - Phase 1', True,

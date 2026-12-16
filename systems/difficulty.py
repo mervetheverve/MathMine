@@ -58,10 +58,14 @@ class AdaptiveDifficulty:
                 'recent_answers': [],
             }
 
-    def record_correct(self, answer_key=None):
-        """Record a correct answer at the current tier."""
+    def record_correct(self, answer_key=None, assisted=False):
+        """Record a correct answer. One made from a worked example earns no streak."""
         tier = self.current_tier
         conf = self.confidence[tier]
+        if assisted:
+            conf['incorrect_streak'] = 0
+            conf['total_correct'] += 1
+            return
         conf['correct_streak'] += 1
         conf['incorrect_streak'] = 0
         conf['total_correct'] += 1
@@ -101,11 +105,12 @@ class AdaptiveDifficulty:
     def generate_target(self, operation='+'):
         """Generate a single target value appropriate for current tier."""
         if operation == '*':
-            tier_def = TIER_DEFS_MULT.get(self.current_tier, TIER_DEFS_MULT[1])
+            tier_def = TIER_DEFS_MULT[self.current_tier]
             f_lo, f_hi = tier_def['factor']
-            a = random.randint(f_lo, f_hi)
-            b = random.randint(f_lo, f_hi)
-            return a * b
+            lo, hi = tier_def['target']
+            return random.choice([a * b for a in range(f_lo, f_hi + 1)
+                                  for b in range(f_lo, f_hi + 1)
+                                  if lo <= a * b <= hi])
         elif operation == '/':
             tier_def = TIER_DEFS_DIV.get(self.current_tier, TIER_DEFS_DIV[1])
             d_lo, d_hi = tier_def['divisor']
@@ -118,53 +123,32 @@ class AdaptiveDifficulty:
             lo, hi = tier_def['target']
             return random.randint(lo, hi)
 
-    def generate_pair_for_target(self, target, operation='+'):
-        """Generate a valid (a, b) pair that produces the target."""
-        if operation == '+':
-            tier_def = TIER_DEFS.get(self.current_tier, TIER_DEFS[1])
-            a_lo, a_hi = tier_def['addend']
-            max_a = min(a_hi, target - 1)
-            min_a = max(a_lo, target - a_hi)
-            min_a = max(1, min(min_a, max_a))
-            a = random.randint(min_a, max(min_a, max_a))
-            b = target - a
-            return a, b
+    def generate_pair_for_target(self, target, operation='+', tier=None):
+        """Return an ordered (a, b) that really makes target."""
+        tier_def = _get_tier_defs(operation)[tier or self.current_tier]
+        if operation == '/':
+            divisor = random.randint(*tier_def['divisor'])
+            return target * divisor, divisor
+        lo, hi = tier_def['factor' if operation == '*' else 'addend']
+        if operation == '-':
+            b = random.randint(lo, hi)
+            return target + b, b
 
-        elif operation == '-':
-            tier_def = TIER_DEFS.get(self.current_tier, TIER_DEFS[1])
-            a_lo, a_hi = tier_def['addend']
-            max_b = min(a_hi, a_hi)
-            b = random.randint(max(1, a_lo), max_b)
-            a = target + b
-            return a, b
+        def partner(a):
+            if operation == '+':
+                return target - a
+            return target // a if target % a == 0 else 0
 
-        elif operation == '*':
-            # target is a product — find factor pairs within tier range
-            tier_def = TIER_DEFS_MULT.get(self.current_tier, TIER_DEFS_MULT[1])
-            f_lo, f_hi = tier_def['factor']
-            # Find all factor pairs of target in range
-            pairs = []
-            for f in range(f_lo, f_hi + 1):
-                if f != 0 and target % f == 0:
-                    other = target // f
-                    if f_lo <= other <= f_hi:
-                        pairs.append((f, other))
-            if pairs:
-                return random.choice(pairs)
-            # Fallback: generate a new product from two factors
-            a = random.randint(f_lo, f_hi)
-            b = target // a if a != 0 and target % a == 0 else random.randint(f_lo, f_hi)
-            return a, b
+        # An older save may hold a target outside today's range for its tier.
+        pairs = ([(a, partner(a)) for a in range(lo, hi + 1) if lo <= partner(a) <= hi]
+                 or [(a, partner(a)) for a in range(1, target + 1) if partner(a) > 0])
+        return random.choice(pairs)
 
-        elif operation == '/':
-            # target is the quotient — generate dividend and divisor
-            tier_def = TIER_DEFS_DIV.get(self.current_tier, TIER_DEFS_DIV[1])
-            d_lo, d_hi = tier_def['divisor']
-            divisor = random.randint(d_lo, d_hi)
-            dividend = target * divisor  # guarantees clean division
-            return dividend, divisor
-
-        return target, 0
+    def generate_distractor(self, operation='+'):
+        """A plausible stone value that is not promised to be useful."""
+        tier_def = _get_tier_defs(operation)[self.current_tier]
+        key = {'*': 'factor', '/': 'divisor'}.get(operation, 'addend')
+        return random.randint(*tier_def[key])
 
     def generate_blueprint_targets(self, num_slots, operation='+'):
         """Generate target values for blueprint slots at current tier.
@@ -180,37 +164,6 @@ class AdaptiveDifficulty:
                     break
         return targets
 
-    def generate_blocks_for_blueprint(self, blueprint, operation='+'):
-        """Generate number blocks that can solve the blueprint targets.
-        Returns list of (value, tier) tuples for blocks to spawn."""
-        blocks = []
-        tier = self.current_tier
-
-        for slot in blueprint.slots:
-            if slot.filled:
-                continue
-            target = slot.target
-            a, b = self.generate_pair_for_target(target, operation)
-            blocks.append((a, tier))
-            blocks.append((b, tier))
-
-        # Add 2-3 distractor blocks
-        defs = _get_tier_defs(operation)
-        tier_def = defs.get(tier, defs[1])
-        if operation == '*':
-            d_lo, d_hi = tier_def['factor']
-        elif operation == '/':
-            d_lo, d_hi = tier_def['divisor']
-        else:
-            d_lo, d_hi = tier_def['addend']
-
-        num_distractors = random.randint(2, 3)
-        for _ in range(num_distractors):
-            blocks.append((random.randint(d_lo, d_hi), tier))
-
-        random.shuffle(blocks)
-        return blocks
-
     def serialize(self):
         return {
             'current_tier': self.current_tier,
@@ -220,15 +173,14 @@ class AdaptiveDifficulty:
                     'incorrect_streak': v['incorrect_streak'],
                     'total_correct': v['total_correct'],
                     'total_incorrect': v['total_incorrect'],
+                    'recent_answers': v['recent_answers'],
                 }
                 for k, v in self.confidence.items()
             },
         }
 
     def deserialize(self, data):
-        self.current_tier = data.get('current_tier', 1)
+        self.current_tier = min(self.max_tier, max(1, int(data.get('current_tier', 1))))
         for k, v in data.get('confidence', {}).items():
-            tier = int(k)
-            if tier in self.confidence:
-                self.confidence[tier].update(v)
-                self.confidence[tier].setdefault('recent_answers', [])
+            if int(k) in self.confidence:
+                self.confidence[int(k)].update(v)

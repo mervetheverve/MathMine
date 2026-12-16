@@ -95,18 +95,7 @@ HUD_HEIGHT = 80
 HUD_SLOT_SIZE = 48
 HUD_PADDING = 8
 
-# Save
-SAVE_PATH = "saves/save.json"
-
-# Difficulty tiers
-TIER_RANGES = {
-    1: (1, 9),      # single digit
-    2: (1, 15),     # bridging through 10
-    3: (10, 50),    # two-digit + single
-    4: (10, 99),    # two-digit + two-digit
-    5: (100, 500),  # three-digit
-}
-
+# Portal charge per solved part, by tier
 PORTAL_CHARGE_MULTIPLIER = {
     1: 1,     # 2 per answer → 50 answers (barely moves, practice zone)
     2: 2,     # 4 per answer → 25 answers (slow)

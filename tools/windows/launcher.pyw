@@ -11,13 +11,10 @@ os.environ['PYGAME_HIDE_SUPPORT_PROMPT'] = '1'
 
 
 def start():
-    # Classic uses relative paths for saves. All asset paths use __file__.
     os.chdir(HOME)
-    from lantern.play import run
+    import main
     import pygame
-    if run(HOME / 'saves' / 'lantern.json') == 'classic':
-        from main import Game
-        Game().run()
+    main.start(HOME / 'saves')
     pygame.quit()
 
 

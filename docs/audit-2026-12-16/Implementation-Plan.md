@@ -1,5 +1,7 @@
 # MathMine | Implementation plan for future agents
 
+**Status of tickets 01–03 in the Classic worlds, 16 December 2026.** Built and tested: coaching without penalties, a profile per child, resumable worlds, guaranteed solvable stones, confirmed portals and unlocking only the next world. A world is complete when its portal is full and one of its projects is finished. Not built: the mastery gates, calibration, hidden-result probes and review visits in ticket 03, which the campaign review below defers. Evidence for them is already recorded in each save under `history`. Progress lives in `systems/progress.py`, stone supply in `systems/supply.py` and profiles in `systems/profiles.py`. The Lantern chapters keep their own repair mechanic and save format, now stored per profile.
+
 **Campaign review · 16 December 2026.** See [the mission proposal](../Campaign-Plan.md) and [handoff entry 07](../art-direction/Handoff.md). Defer the old bridge-only unlock, mastery gates, portal progression and courtyard sequence. Keep technical findings about saves, accessible supplies and independent skill evidence for later planning.
 
 **Playable chapter update** — [Handoff 02](../art-direction/Handoff.md) supersedes the planning status below. The crossing runs independently from Classic worlds. The Classic feedback-expiration crash now has a guard and regression test. Continue the rest of tickets 01–03 before integrating the two progression systems.

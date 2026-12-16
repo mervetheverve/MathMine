@@ -207,7 +207,7 @@ class CrossingTests(unittest.TestCase):
                 g.update(780)
                 self.assertEqual(g.mode,'tray' if stage == 1 else 'flag')
 
-    def test_classic_repairs_do_not_duplicate_rewards(self):
+    def test_classic_loose_parts_do_not_duplicate_rewards(self):
         game = Game()
         game.save_manager.save_path = str(self.path)
         game.new_game()
@@ -230,9 +230,10 @@ class CrossingTests(unittest.TestCase):
             game._update()
         old = game.score,game.portal_system.charge
         attempt(0,1)
-        self.assertTrue(bp.slots[0].filled)
         attempt(1,2)
-        self.assertFalse(bp.slots[0].filled)
+        self.assertTrue(bp.slots[0].filled)
+        self.assertEqual(bp.misses,2)
+        bp.slots[0].filled = False  # older versions loosened parts and saved them so
         game.save_game()
         game.continue_game()
         game.near_station = True

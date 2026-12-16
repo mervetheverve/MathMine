@@ -13,23 +13,27 @@ with Path(sys.argv[1]).open('w',encoding='utf-8') as log:
         print(sys.version, pg.__file__, file=log)
         import main
         from lantern.scene import Scene
-        from lantern import play
+        from systems.profiles import Profiles
 
-        # Send Space, allow the character to reach the landing, build and quit.
+        player = Profiles('saves').create('star', 'Tester')
+
+        # Choose the only player, send Space, allow the character to reach the landing, build and quit.
         def events():
             events.frame += 1
-            if events.frame == 1 or events.frame == 100:
+            if events.frame == 1:
+                return [pg.event.Event(pg.KEYDOWN, key=pg.K_RETURN)]
+            if events.frame in (2, 101):
                 return [pg.event.Event(pg.KEYDOWN, key=pg.K_SPACE)]
-            if events.frame >= 160:
+            if events.frame >= 161:
                 return [pg.event.Event(pg.QUIT)]
             return []
 
         events.frame = 0
         pg.event.get = events
         runpy.run_path(str(folder/'launcher.pyw'), run_name='__main__')
-        assert Scene(Path('saves/lantern.json')).splits == [1]
+        assert Scene(player.lantern).splits == [1]
         pg.init()
-        g = main.Game()
+        g = main.Game(str(player.classic))
         g.new_game()
         g.load_biome('stacklands')
         g._update()

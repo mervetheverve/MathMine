@@ -12,6 +12,14 @@ Copy **releases/MathMine-Setup.exe** to each 64-bit Windows PC. Sign in as the c
 
 Double-click **Play-MathMine.cmd** on Windows or run `python main.py` from this folder. The game uses Python and Pygame (tested with Python 3.13 and Pygame 2.6.1).
 
+## Players and saves
+
+The game opens with **Who is playing?** Each child picks a picture and, if they like, a name. Every player has their own folder in `saves/profiles/` holding both the crossing and the Classic worlds. Saves from before players existed are copied once into a player called First game, and the originals stay where they were. Each Classic save keeps its last good copy beside it. Starting over asks first and sets the old save aside. The `saves/` folder stays out of Git.
+
+## The Classic worlds
+
+Walk over stones to collect them, then press Space at the crafting station. A wrong answer never costs anything. Each different miss brings more help, ending with an example that uses stones the child really has or can reach. Press Space at a portal to travel. Each world keeps its project, bag and stones. A world is complete when its portal is full and at least one project is finished, and that opens only the next world. With a full bag, press 1 to 8 to put a stone down.
+
 ## The Lantern Kingdom
 
 Double-click [Play-Kingdom-Demo.cmd](Play-Kingdom-Demo.cmd) or run `python main.py --kingdom-demo` to see the completed courtyard immediately. This preview never opens a save. Press Escape and select **Rebuild courtyard** to try all six puzzles. Select **Show full courtyard** to jump back to the finished scene.
@@ -22,13 +30,13 @@ In normal play, cross the bridge and press Space. Click the treehouse or watermi
 
 ## The Lantern Crossing
 
-[Watch the new damage and repair sequence](docs/art-direction/MathMine-Repairs.mp4). The first wrong submission costs nothing. The next two each loosen one piece. Solve the task and count the missing pieces to repair the crossing. Classic worlds reopen completed slots on the current blueprint instead of removing portal energy.
+[Watch the new damage and repair sequence](docs/art-direction/MathMine-Repairs.mp4). The first wrong submission costs nothing. The next two each loosen one piece. Solve the task and count the missing pieces to repair the crossing.
 
 [Watch the recorded playthrough](docs/art-direction/MathMine-Crossing.mp4) · [View a live frame](docs/art-direction/live-walk.png)
 
 Walk with arrows or WASD, or click the stones. Press Space or click the landing to build. In the tray, click stones or use arrows and Space. Select Build with Enter. On a miss, replace one stone and try again. Escape closes the tray or opens the pause menu. Choose a pennant, then walk all the way across.
 
-The new standalone chapter checkpoints to `saves/lantern.json`. Escape opens sound, motion, replay and Classic worlds. The old four-world prototype still uses `saves/save.json`. Launch it directly with `python main.py --classic`. Relaunch to return to the crossing.
+The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
 
 ## Design and production
 

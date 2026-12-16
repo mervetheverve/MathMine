@@ -1,5 +1,7 @@
 """Crafting system - combines number blocks with operations."""
 
+SYMBOLS = {'+': '+', '-': '-', '*': 'x', '/': '\u00f7'}
+
 
 def compute(value_a, value_b, operation):
     """Compute the result of combining two values with an operation.
@@ -35,9 +37,8 @@ def compute_multi(values, operation):
     return result
 
 
-def check_against_blueprint(result, blueprint):
-    """Check if a crafting result matches any unfilled blueprint slot.
-    Returns the slot index if matched, -1 otherwise."""
-    if result is None:
-        return -1
-    return blueprint.fill_slot(result)
+def fact(values, operation):
+    """Name an equation, treating reversed addends and factors as the same."""
+    if operation in '+*':
+        values = sorted(values)
+    return operation.join(str(v) for v in values)

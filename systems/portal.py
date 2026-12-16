@@ -48,4 +48,4 @@ class PortalSystem:
         return {'charge': self.charge}
 
     def deserialize(self, data):
-        self.charge = data.get('charge', 0.0)
+        self.charge = float(data.get('charge', 0.0))
