@@ -6,6 +6,7 @@ import math
 import os
 from systems.crafting import compute
 from .kingdom import Court
+from .mill import Mill
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets' / 'lantern'
@@ -68,6 +69,7 @@ class Scene:
 
     def reset(self):
         self.court = Court()
+        self.mill = Mill()
         self.stage = 0
         self.cell = self.origin = (4, 10)
         self.facing = 0
@@ -126,16 +128,20 @@ class Scene:
         if self.stage == 3 and data.get('choosing'):
             self.mode = 'flag'
         self.court.restore(data.get('kingdom', {}))
-        if self.crossed and data.get('at_castle'):
-            self.mode = 'kingdom'
+        self.mill.restore(data.get('mill', {}))
+        if self.crossed and data.get('at_mill'):
+            self.mode = 'mill'
+        elif self.demo and data.get('at_castle'):
+            self.mode = 'kingdom'  # the courtyard is now only a demo
 
     def save(self):
         if not self.path:
             return
         data = dict(splits=self.splits, bag=self.bag, flag=self.flag, crossed=self.crossed,
                     kingdom=self.court.record(),
-                    at_castle=self.mode == 'kingdom' or
-                        (self.mode in ('pause','confirm') and self.previous == 'kingdom'),
+                    mill=self.mill.record(),
+                    at_mill=self.mode == 'mill' or
+                        (self.mode in ('pause','confirm') and self.previous == 'mill'),
                     misses=self.misses, pending_split=self.pending_split,
                     muted=self.muted, reduced=self.reduced,
                     choosing=self.stage == 3 and (self.mode in ('build', 'flag')
@@ -323,6 +329,9 @@ class Scene:
             return
         if self.mode == 'kingdom':
             self.court.update(self,dt,direction)
+            return
+        if self.mode == 'mill':
+            self.mill.update(self,dt,direction)
             return
         elapsed = self.now - self.changed
         self.now += dt

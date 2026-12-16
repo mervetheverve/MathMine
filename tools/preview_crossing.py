@@ -52,7 +52,7 @@ def play_court(game, wait):
     from lantern.kingdom import label_rect, answer_rect
     game.restore(dict(bag=[],splits=[1,1,2],crossed=True))
     wait(920)
-    keydown(game,pg.K_SPACE)
+    game.court.enter(game)
     wait(2140,'moon')
     court = game.court
     for site in range(3):

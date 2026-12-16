@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 08](docs/art-direction/Handoff.md) before designing more levels or animation. The playable builds below still follow the prototype route.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 09](docs/art-direction/Handoff.md) before designing more levels or animation. The bridge and the old mill are the first two playable parts of World 1. The mill uses simple placeholder shapes. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
 
@@ -26,7 +26,11 @@ Double-click [Play-Kingdom-Demo.cmd](Play-Kingdom-Demo.cmd) or run `python main.
 
 [Watch the moonlight close-ups](docs/art-direction/MathMine-Moonlight.mp4) or [see the playable sequence](docs/art-direction/MathMine-Kingdom.mp4).
 
-In normal play, cross the bridge and press Space. Click the treehouse or watermill plaque. Complete both to raise the castle and hatch the egg. Move with arrows, WASD or a click. Space visits the nearest unfinished project. Keys 1, 2 and 3 visit the tree, mill and unlocked castle. During a puzzle they choose the left, middle and right answers. Escape closes a puzzle or pauses play. The first mistake gives a hint. A second miss can undo one step of the current unfinished project. Completed sites stay safe. Click Bridge or press B to go back. Replay adventure resets both chapters after confirmation.
+The courtyard is a demo only. The bridge now leads to the old mill. Click the treehouse or watermill plaque. Complete both to raise the castle and hatch the egg. Move with arrows, WASD or a click. Space visits the nearest unfinished project. Keys 1, 2 and 3 visit the tree, mill and unlocked castle. During a puzzle, press the number you want to choose. Escape closes a puzzle or pauses play. The first mistake gives a hint. A second miss can undo one step of the current unfinished project. Completed sites stay safe. Click Bridge or press B to go back.
+
+## The old mill
+
+Cross the bridge and press Space. The village's boards are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then reset the rope, open the sluice, pull the winch, untie the raft and make the pump crank. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
 
 ## The Lantern Crossing
 
@@ -36,7 +40,7 @@ In normal play, cross the bridge and press Space. Click the treehouse or watermi
 
 Walk with arrows or WASD, or click the stones. Press Space or click the landing to build. In the tray, click stones or use arrows and Space. Select Build with Enter. On a miss, replace one stone and try again. Escape closes the tray or opens the pause menu. Choose a pennant, then walk all the way across.
 
-The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
+The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Replay adventure resets the bridge and the mill after confirmation. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
 
 ## Design and production
 

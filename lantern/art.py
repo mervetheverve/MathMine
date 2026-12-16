@@ -323,6 +323,12 @@ class Painter:
                 self.court = CourtyardArt()
             self.court.draw(s,g,self)
             return
+        if g.mode == 'mill' or (g.mode in ('pause','confirm') and g.previous == 'mill'):
+            if not hasattr(self,'mill'):
+                from .mill_art import MillArt
+                self.mill = MillArt()
+            self.mill.draw(s,g,self)
+            return
         t = 0 if g.reduced else g.now
         self.landscape(s,t)
         self.bridge(s,g,t)

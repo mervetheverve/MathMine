@@ -7,6 +7,7 @@ from .art import (Painter, box, panel, stone, text, timber, INK, IVORY, NAVY,
                   GOLD, CYAN, BROWN, LIGHT)
 from .scene import Scene, ROOT, PARTS, TARGETS, near, feet
 from .court_art import court_overlay
+from .mill_art import mill_overlay
 
 KEYS = ((pg.K_RIGHT, pg.K_d), (pg.K_DOWN, pg.K_s),
         (pg.K_UP, pg.K_w), (pg.K_LEFT, pg.K_a))
@@ -136,10 +137,11 @@ def overlay(s, g):
         paused = g.mode == 'pause'
         panel(s,(213,66,374,468) if paused else (192,185,416,235))
         text(s,'MathMine' if paused else 'Start over?',400,110 if paused else 222,32,GOLD)
-        chapter = 'The Lantern Kingdom' if g.previous == 'kingdom' else 'The Lantern Crossing'
+        chapter = {'kingdom':'The Lantern Kingdom','mill':'The Old Mill'}.get(
+            g.previous,'The Lantern Crossing')
         if g.demo:
             chapter = 'Preview (no saves)'
-        text(s,chapter if paused else 'Resets the bridge and kingdom.',400,140 if paused else 256,17)
+        text(s,chapter if paused else 'Resets the bridge and the mill.',400,140 if paused else 256,17)
         for i,label in enumerate(options(g)):
             button(s, menu_rect(g,i),label,g.focus == i,g.focus == i)
         return
@@ -151,8 +153,8 @@ def overlay(s, g):
             button(s,r,label,g.focus == i)
             circle(s,('#fa7358',CYAN)[i],(r.left+23,r.centery-2),8)
         return
-    if g.mode == 'kingdom':
-        court_overlay(s,g,button)
+    if g.mode in ('kingdom','mill'):
+        (court_overlay if g.mode == 'kingdom' else mill_overlay)(s,g,button)
         if g.save_error:
             text(s,'Progress could not be saved',400,81,17,GOLD,True)
         return
@@ -199,7 +201,7 @@ def overlay(s, g):
         if g.now < g.notice_until and g.notice:
             prompt = g.notice
         elif g.crossed:
-            prompt = 'Enter the Lantern Kingdom   •   Space'
+            prompt = 'Follow the millwright to the old mill   •   Space'
         elif stage == 3 and not g.follow:
             prompt = 'Cross the bridge to meet your friend'
         elif stage < 3:
@@ -264,12 +266,14 @@ def escape(g):
 def keydown(g, key):
     if g.mode == 'kingdom':
         return g.court.key(g,key)
+    if g.mode == 'mill':
+        return g.mill.key(g,key)
     if key == pg.K_ESCAPE:
         escape(g)
     elif g.mode == 'field':
         if key in (pg.K_SPACE,pg.K_e,pg.K_RETURN):
             if g.crossed:
-                g.court.enter(g)
+                g.mill.enter(g)
                 return
             g.station()
         for i,pair in enumerate(KEYS):
@@ -293,11 +297,13 @@ def click(g, point):
     x,y = point
     if g.mode == 'kingdom':
         return g.court.click(g,point)
+    if g.mode == 'mill':
+        return g.mill.click(g,point)
     if g.mode == 'field':
         if PAUSE.collidepoint(point):
             escape(g)
         elif PROMPT.collidepoint(point) and g.crossed:
-            g.court.enter(g)
+            g.mill.enter(g)
         elif PROMPT.collidepoint(point) and len(g.bag) >= 2:
             g.station()
         elif 154 <= x <= 324 and 110 <= y < 258 and g.stage < 3:

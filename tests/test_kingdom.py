@@ -10,7 +10,7 @@ import pygame as pg
 
 from lantern.kingdom import (TREE, MILL, CASTLE, ACTION, RETURN, COURT_PAUSE,
                              answer_rect, label_rect)
-from lantern.play import Scene, Painter, overlay, keydown, click, activate, PROMPT
+from lantern.play import Scene, Painter, overlay, keydown, click, activate
 
 
 class KingdomTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class KingdomTests(unittest.TestCase):
         self.path = Path(td.name)/'progress.json'
         self.game = Scene(self.path)
         self.game.restore(dict(bag=[],splits=[1,1,2],crossed=True,flag=1))
-        click(self.game,PROMPT.center)
+        self.game.court.enter(self.game)  # the campaign no longer leads here
         self.assertEqual(self.game.mode,'kingdom')
 
     def visit(self,site):
@@ -52,7 +52,8 @@ class KingdomTests(unittest.TestCase):
             self.solve()
         self.assertEqual(g.court.phase,'egg')
         g = Scene(self.path)
-        self.assertEqual(g.mode,'kingdom')
+        self.assertEqual(g.mode,'field')
+        g.court.enter(g)
         self.assertTrue(g.court.complete)
         self.assertFalse(g.court.hatched)
         keydown(g,pg.K_SPACE)
@@ -71,7 +72,7 @@ class KingdomTests(unittest.TestCase):
         g = Scene(self.path)
         self.assertTrue(g.court.hatched)
         self.assertEqual(g.flag,1)
-        keydown(g,pg.K_SPACE)
+        g.court.enter(g)
         click(g,ACTION.center)
         g.update(1500)
         self.assertEqual(g.court.phase,'festival')
@@ -107,6 +108,7 @@ class KingdomTests(unittest.TestCase):
         self.assertEqual(c.levels,[1,2,0])
         self.assertEqual(c.misses[TREE],1)
         self.game = Scene(self.path)
+        self.game.court.enter(self.game)
         self.visit(TREE)
         self.assertEqual(self.game.court.failed,first)  # the warning is back on show
         click(self.game,answer_rect(first).center)

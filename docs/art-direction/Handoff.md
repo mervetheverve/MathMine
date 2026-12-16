@@ -1,5 +1,25 @@
 # MathMine · Visual production handoff
 
+## 16 December 2026 | 09 | The mill works in simple shapes (F2 and F3)
+
+**What is playable.** Cross the bridge and press Space. The child fills the channel, fits the paddles, resets the rope, opens the sluice, winches the raft in, unties it and receives the pump crank. The courtyard is now reachable only from its demo.
+
+**When to animate.** Gabe plays it once first, because the layout may still move. After that, the F2 and F3 rows of [the World 1 animation list](../Campaign-Plan.md#world-1-animation-list) can start, plus `millwright.idle`, `millwright.lever`, `millwright.lathe` and `beetle.hint`. F4, F5 and the ferry are not built, so do not animate them yet.
+
+**Where to work.** Replace drawing functions in [lantern/mill_art.py](../../lantern/mill_art.py) one at a time and put sprites in `assets/lantern/`. Leave [lantern/mill.py](../../lantern/mill.py) alone: it owns steps, saves, positions and timing. Ask before changing a value in `TIMES`, `SPOTS` or `HOTSPOTS`.
+
+| Beat | Drawn by | State to read |
+|---|---|---|
+| `mill.trough_place`, `mill.channel_flow`, `mill.sluice` | `channel`, `trough`, `falling` | `m.groups`, `m.wet`, phases `spill` and `flow` |
+| `mill.rim_splash` | `wheel`, `falling` | phase `flow` |
+| `mill.paddle_fit`, `mill.wheel_turn`, `mill.gear_train` | `wheel`, `paddle`, `gear` | `m.angle` (the only wheel clock), phases `seat` and `start` |
+| `mill.towline_reseat`, `mill.towline_taut`, `mill.winch_disengage` | `winch`, `towline`, `rope` | `m.drum`, phases `reseat` and `tow` |
+| `mill.raft_tow`, `raft.unlash` | `raft` | `m.raft`, `m.tow`, phase `unlash` |
+| `millwright.lathe`, `mill.crank_handover` | `shed`, `crank`, `millwright` | phase `lathe` |
+| `beetle.hint` | `MillArt.actors` | `m.hinting` |
+
+**Keep readable.** Each channel section and paddle must stay countable, with its pile's color. Gaps and empty slots need a clear outline. The path from the falls to the wheel, gears, drum, rope and raft must stay visible. A wrong test takes nothing away. `mill.trough_place` and `mill.paddle_fit` have no travel motion yet: parts appear in place when chosen.
+
 ## 16 December 2026 | 08 | Campaign plan locked
 
 **Start with [The night the river rose](../Campaign-Plan.md), Draft 2.** Gabe approved the route after review. This entry replaces 07's "What changes in the draft" and "Next review" paragraphs. The design rule and compatibility notes in 07 still apply. No game, save format, asset or installer changes in entry 08. For the current source build, note that in addition to Entry 06 (Lantern Crossing and Kingdom), the source tree now includes per-child profiles ([systems/profiles.py](../../systems/profiles.py), [ui/profile_ui.py](../../ui/profile_ui.py)) and Tickets 01–03 in Classic ([systems/progress.py](../../systems/progress.py), [systems/supply.py](../../systems/supply.py), 46 passing tests; see [the implementation plan](../audit-2026-12-16/Implementation-Plan.md)).
