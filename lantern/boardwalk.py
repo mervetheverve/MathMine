@@ -11,7 +11,7 @@ LENGTH = 10
 BUNDLES = (6, 7, 4, 3)
 FOOT, TOP = (170, 424), (510, 262)  # the ramp runs between these points
 PLOTS = (598, 722)                  # Pip's loft, then the rope maker's treehouse
-SPOTS = ((130, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
+SPOTS = ((112, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
 CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
 ACTIONS = ('Fasten the rails', "To Pip's house", 'To the treehouse', 'Back to the mill')
 GOALS = ('The houses are too high. Make two rails, 10 long.',
@@ -74,7 +74,7 @@ class Boardwalk(Site):
         if self.step > RAILS and self.totals != [LENGTH, LENGTH]:
             raise ValueError
         self.active = int(len(self.rails[0]) == 2)
-        self.cart = self.parked
+        self.settle()
 
     @property
     def groups(self):
@@ -100,8 +100,12 @@ class Boardwalk(Site):
 
     def enter(self, g):
         super().enter(g)
+        self.settle()
+
+    def settle(self):
+        """Put the cart where it waits, with the hero beside it once it is up."""
         self.cart, self.rolling = self.parked, False
-        if self.step > PIP:  # start beside the cart, not at the bottom
+        if self.step > PIP:
             x = self.cart-38
             self.pos = x, path(x)
             self.beetle = (x-52, path(x)-70)
@@ -184,6 +188,7 @@ class Boardwalk(Site):
         else:
             self.rolling = False
             self.finish(g, 'unload', 'wood')
+            self.cart = self.parked
 
     def ground(self, x, y):
         if self.step == RAILS or self.phase == 'rise':

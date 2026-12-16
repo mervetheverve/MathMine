@@ -1,0 +1,180 @@
+"""Build the high boardwalk with real input. Never use a live save."""
+from itertools import combinations
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+                  PYGAME_HIDE_SUPPORT_PROMPT='1')
+import pygame as pg
+
+from lantern.boardwalk import (ACTIONS, BUNDLES, CART_START, DONE, FOOT, OFFSETS, PIP, PLOTS,
+                               RAILS, ROPE, TOP, bundle_rect, path)
+from lantern.mill import DONE as MILL_DONE
+from lantern.play import Painter, Scene, click, keydown, overlay
+from lantern.site import ACTION, HINT_AFTER, RETURN
+
+BEFORE = dict(bag=[], splits=[1, 1, 2], crossed=True, mill=dict(step=MILL_DONE))
+
+
+class BoardwalkTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pg.init()
+        cls.screen = pg.display.set_mode((800, 600))
+        cls.painter = Painter()
+
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.path = Path(root.name)/'lantern.json'
+        self.g = Scene(self.path)
+        self.g.restore(dict(BEFORE, site='mill'))
+        keydown(self.g, pg.K_SPACE)  # walk on from the finished mill
+        self.tick(6000)
+        self.assertEqual(self.g.mode, 'boardwalk')
+
+    @property
+    def m(self):
+        return self.g.boardwalk
+
+    def tick(self, ms):
+        for _ in range(ms//20):
+            self.g.update(20)
+
+    def act(self):
+        keydown(self.g, pg.K_SPACE)
+        self.tick(9000)
+        self.painter.draw(self.screen, self.g)
+        overlay(self.screen, self.g)
+
+    def put(self, *numbers):
+        for n in numbers:
+            keydown(self.g, pg.K_0+n)
+
+    def test_whole_job_by_keyboard(self):
+        self.put(6, 4, 7, 3)
+        self.assertEqual(self.m.groups, [[6, 4], [7, 3]])
+        for step in (RAILS, PIP, ROPE):
+            self.assertEqual(self.m.step, step)
+            self.act()
+        self.assertEqual((self.m.step, self.m.tries), (DONE, 0))
+        self.assertEqual(self.m.cart, PLOTS[1]-14)
+        self.act()
+        self.assertEqual(self.g.mode, 'mill')
+
+    def test_whole_job_by_mouse(self):
+        for n in (7, 3, 4, 6):
+            click(self.g, bundle_rect(BUNDLES.index(n)).center)
+        for step in (PIP, ROPE, DONE):
+            click(self.g, ACTION.center)
+            self.tick(9000)
+            self.assertEqual(self.m.step, step)
+
+    def test_only_equal_rails_hold(self):
+        for pair in combinations(range(4), 2):
+            with self.subTest(pair=pair):
+                self.m.__init__()
+                self.m.rails = [list(pair), [i for i in range(4) if i not in pair]]
+                self.m.work(self.g)
+                fits = sum(BUNDLES[i] for i in pair) == 10
+                self.assertEqual(self.m.step, int(fits))
+                self.assertEqual(self.m.tries, int(not fits))
+
+    def test_a_miss_costs_nothing_and_is_easy_to_mend(self):
+        self.put(6, 3, 7, 4)
+        for _ in range(2):
+            self.act()
+        self.assertEqual((self.m.totals, self.m.tries, self.m.tested), ([9, 11], 1, True))
+        self.put(3, 4, 4, 3)  # take both off, then swap them
+        self.assertEqual(self.m.totals, [10, 10])
+        self.act()
+        self.assertEqual((self.m.step, self.m.tries), (PIP, 1))
+
+    def test_choosing_a_rail(self):
+        middle = (FOOT[0]+TOP[0])//2
+        click(self.g, (middle, path(middle)+OFFSETS[1]))
+        self.put(7)
+        self.assertEqual(self.m.groups, [[], [7]])
+        keydown(self.g, pg.K_TAB)
+        self.put(6)
+        self.assertEqual(self.m.groups, [[6], [7]])
+        keydown(self.g, pg.K_BACKSPACE)
+        self.assertEqual(self.m.groups, [[], [7]])
+
+    def test_the_bank_is_too_high_until_the_ramp_stands(self):
+        for _ in range(200):
+            self.g.update(20, 0)
+        self.assertEqual(self.m.pos, (470, 424))
+        self.put(6, 4, 7, 3)
+        self.act()
+        for _ in range(200):
+            self.g.update(20, 2)  # holding Up climbs the ramp
+        self.m.ground(0, 0)
+        for _ in range(200):
+            self.g.update(20, 0)
+        self.assertEqual(self.m.pos, (760, TOP[1]))
+        self.assertEqual(self.m.cart, CART_START)  # the cart waits below
+        self.act()
+        self.assertEqual(self.m.step, ROPE)
+
+    def test_letting_go_of_the_cart_is_safe(self):
+        self.put(6, 4, 7, 3)
+        self.act()
+        keydown(self.g, pg.K_SPACE)
+        self.tick(1600)
+        self.assertTrue(CART_START < self.m.cart < PLOTS[0]-14)
+        for _ in range(20):
+            self.g.update(20, 3)
+        left = self.m.cart
+        self.tick(500)
+        self.assertEqual(self.m.cart, left)
+        self.act()
+        self.assertEqual((self.m.step, self.m.cart), (ROPE, PLOTS[0]-14))
+
+    def test_resume_at_every_step(self):
+        self.put(6, 4)
+        g = Scene(self.path)
+        self.assertEqual((g.mode, g.boardwalk.groups, g.boardwalk.active),
+                         ('boardwalk', [[6, 4], []], 1))
+        self.put(7, 3)
+        for step in (RAILS, PIP, ROPE):
+            keydown(self.g, pg.K_SPACE)
+            while self.m.phase == 'roam':
+                self.g.update(20)
+            g = Scene(self.path)
+            self.assertEqual((g.mode, g.boardwalk.step), ('boardwalk', step+1))
+            self.assertEqual(g.boardwalk.cart, self.m.cart)
+            self.assertEqual(g.boardwalk.pos[1], path(g.boardwalk.pos[0]))
+            self.tick(3000)
+
+    def test_bad_saves_are_kept_untouched(self):
+        for walk in (dict(step=9), dict(rails=[[0]]), dict(rails=[[0], [0]]), dict(step=PIP),
+                     dict(rails=[[0, 1, 2], []]), dict(rails=[[4], []]), dict(tries=-1)):
+            with self.subTest(walk=walk):
+                text = json.dumps(dict(BEFORE, boardwalk=walk))
+                self.path.write_text(text, encoding='utf-8')
+                g = Scene(self.path)
+                g.save()
+                self.assertTrue(g.save_error)
+                self.assertEqual(self.path.read_text(encoding='utf-8'), text)
+
+    def test_hint_and_way_back(self):
+        self.tick(HINT_AFTER+100)
+        self.assertTrue(self.m.hinting)
+        self.put(6)
+        self.assertFalse(self.m.hinting)
+        click(self.g, RETURN.center)
+        self.assertEqual(self.g.mode, 'mill')
+        self.assertEqual(Scene(self.path).mode, 'mill')
+
+    def test_labels_fit(self):
+        from lantern.art import font
+        for label in ACTIONS:
+            self.assertLess(font(24).size(label)[0], ACTION.w-14, label)
+
+
+if __name__ == '__main__':
+    unittest.main()
