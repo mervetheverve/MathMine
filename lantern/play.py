@@ -24,12 +24,15 @@ def viewport(size):
 def button(s, r, label, focus=False, gold=False, disabled=False):
     r = pg.Rect(r)
     if focus:
-        box(s, CYAN, r.inflate(6,6), 12, 3)
+        # One solid outline around the face and its shadow, so no edge is cut off.
+        box(s, IVORY, r.union(r.move(0,3)).inflate(6,6), 13)
     box(s, INK, r.move(0,3), 10)
     box(s, INK, r, 10)
     box(s, '#ab591b' if gold else '#403751', r.inflate(-4,-4), 8)
     top = r.inflate(-6,-10).move(0,-2)
-    box(s, GOLD if gold else ('#4a4360' if disabled else '#484565'),top,7)
+    face = (('#ffdc7d' if focus else GOLD) if gold else '#4a4360' if disabled else
+            '#5d5985' if focus else '#484565')
+    box(s, face, top, 7)
     line(s, LIGHT if gold else '#756c90', (top.left+8,top.top+1),(top.right-8,top.top+1),2)
     text(s,label,r.centerx,r.centery-2,24 if gold else 18,
          INK if gold else '#c0bcd0' if disabled else IVORY)
@@ -89,7 +92,7 @@ def tray(s, g):
             box(s,'#399888',r.inflate(6,6),12)
         stone(s,*r.center,v,46)
         if g.focus == i:
-            box(s,CYAN,r.inflate(8,8),12,3)
+            box(s,IVORY,r.inflate(8,8),12,3)
         if v in g.selected:
             circle(s, INK, (r.right-3,r.top+2),11)
             text(s, g.selected.index(v)+1+int(stage==2 or g.repairing),r.right-3,r.top+1,14,CYAN)

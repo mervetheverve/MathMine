@@ -121,6 +121,17 @@ class CrossingTests(unittest.TestCase):
         self.assertIn('Space   •   Repair the deck',said)
         self.assertFalse([s for s in said if 'Build the rope' in s])
 
+    def test_selected_button_outline_is_whole(self):
+        from lantern.play import IVORY, button
+        self.canvas.fill('black')
+        r = pg.Rect(300,200,78,74)
+        button(self.canvas,r,'4',True,True)
+        ring = r.union(r.move(0,3)).inflate(4,4)
+        for point in (ring.midtop,ring.midleft,(ring.centerx,ring.bottom-1),
+                      (ring.right-1,ring.centery),(ring.x+3,ring.bottom-4),
+                      (ring.right-4,ring.bottom-4)):
+            self.assertEqual(self.canvas.get_at(point),pg.Color(IVORY),point)
+
     def test_save_during_motion_and_pause(self):
         self.start()
         g = self.g
