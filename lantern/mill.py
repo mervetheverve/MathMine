@@ -21,7 +21,7 @@ GOALS = ("Water can't reach the wheel. Fill 5 gaps.", 'The wheel has no paddles!
          'The rope fell off the winch.', 'The wheel is ready for water.',
          'The wheel is turning! Bring in the raft.', 'The boards are here! Step onto the raft.',
          'The mill can make things now.', 'You got the boards and a pump crank!')
-TIMES = dict(spill=1900, loose=1100, flow=2400, seat=800, reseat=500, start=1200, tow=3800,
+TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, reseat=500, start=1200, tow=3800,
              unlash=900, lathe=1500)
 # The phase and sound that follow each finished step.
 RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'chime'),

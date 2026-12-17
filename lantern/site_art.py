@@ -5,6 +5,7 @@ from .art import GOLD, IVORY, box, panel, text
 from .site import ACTION, RETURN, SITE_PAUSE
 
 WATER, FOAM = '#3fb3c9', '#b9f5ee'
+ALERT = (150, 8, 580, 58)
 SHADES = (1, 2)  # two timber colors, so each pile stays visible after joining
 
 
@@ -50,11 +51,18 @@ def actors(s, g, m, painter, t, busy):
     s.blit(sprite, sprite.get_rect(center=(bx, by)))
 
 
-def frame(s, g, m, button, back, title, action, ready):
-    """Title, buttons and the empty message strip."""
+def frame(s, g, m, button, back, title, action, ready, alert=''):
+    """Title, buttons and the empty message strip.
+
+    An alert takes the title's place and says why the last try did not work.
+    """
     button(s, RETURN, back)
-    panel(s, (222, 12, 356, 46))
-    text(s, title, 400, 34, 21, GOLD)
+    if alert:
+        panel(s, ALERT, '#b3402f')
+        text(s, alert, ALERT[0]+ALERT[2]//2, 36, 23, IVORY, True)
+    else:
+        panel(s, (222, 12, 356, 46))
+        text(s, title, 400, 34, 21, GOLD)
     panel(s, SITE_PAUSE)
     for x in (-10, 4):
         box(s, IVORY, (SITE_PAUSE.centerx+x, 24, 6, 19), 1)

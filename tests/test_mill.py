@@ -12,6 +12,8 @@ import pygame as pg
 
 from lantern.mill import (ACTIONS, CHANNEL, DONE, NEED, PADDLES, RACKS, TOWLINE, TROUGH, UNLASH,
                           WINCH, rack_rect)
+from lantern.mill_art import alert
+from lantern.site_art import ALERT
 from lantern.site import ACTION, HINT_AFTER, RETURN, SITE_PAUSE
 from lantern.play import PROMPT, Painter, Scene, activate, click, keydown, overlay
 
@@ -111,6 +113,36 @@ class MillTests(unittest.TestCase):
         self.put(2)
         self.act()
         self.assertEqual((self.m.step, self.m.tries), (PADDLES, [1, 0]))
+
+    def test_a_wrong_try_says_so_in_big_letters(self):
+        """Gabe opened the sluice on 4 + 3 and could not tell why nothing turned."""
+        self.put(4, 3)
+        self.assertEqual(alert(self.m), '')  # never before a test
+        self.act()
+        self.assertEqual(alert(self.m), '2 boards too long! Water misses the wheel.')
+        self.put(4)
+        self.assertEqual(alert(self.m), '')
+        self.put(2)
+        keydown(self.g, pg.K_SPACE)
+        while self.m.phase != 'flow' or self.m.age < 1300:
+            self.g.update(20)
+        self.assertIn('no paddles', alert(self.m))
+        self.draw()
+
+    def test_every_alert_fits(self):
+        from lantern.art import font
+        for step in (CHANNEL, PADDLES):
+            for size in range(1, 5):
+                for piles in combinations(range(len(RACKS[step])), size):
+                    if sum(RACKS[step][i] for i in piles) == NEED[step]:
+                        continue
+                    self.jump(step)
+                    for i in piles:
+                        self.m.toggle(self.g, i)
+                    self.m.work(self.g)
+                    self.draw()
+                    self.assertTrue(alert(self.m))
+                    self.assertLess(font(23).size(alert(self.m))[0], ALERT[2]-30)
 
     def test_parts_can_be_taken_back(self):
         self.jump(PADDLES)

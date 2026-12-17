@@ -12,6 +12,9 @@ import pygame as pg
 from lantern.boardwalk import DONE as WALK_DONE
 from lantern.homes import (ACTIONS, FAMILY, HOME, PIP, ROOF, ROPE, STOCK, SUPPORTS, WAITING,
                            house_rect, support_rect)
+from lantern.art import font
+from lantern.homes_art import alert
+from lantern.site_art import ALERT
 from lantern.mill import DONE as MILL_DONE
 from lantern.play import Painter, Scene, activate, click, keydown, overlay
 from lantern.site import ACTION, HINT_AFTER, RETURN
@@ -98,6 +101,8 @@ class HomesTests(unittest.TestCase):
                         if n == need:
                             break
                         self.assertEqual(self.m.stock, STOCK)
+                        self.assertIn(f'{abs(n-need)} support', alert(self.m))
+                        self.assertLess(font(23).size(alert(self.m))[0], ALERT[2]-30)
                     self.assertEqual(self.m.stages[h], ROOF if n == need else SUPPORTS)
                     self.assertEqual(self.m.tries[h], int(n != need))
 
@@ -169,7 +174,6 @@ class HomesTests(unittest.TestCase):
         self.assertEqual(self.g.mode, 'boardwalk')
 
     def test_labels_fit(self):
-        from lantern.art import font
         for label in (*ACTIONS, 'To the ramp'):
             self.assertLess(font(24).size(label)[0], ACTION.w-14, label)
 

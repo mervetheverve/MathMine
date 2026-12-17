@@ -77,7 +77,19 @@ def channel(s, m, t):
         if p == 1:
             falling(s, end+2, 156, 300 if m.phase == 'spill' else 190, t)
     for i, g in enumerate(laid):
-        trough(s, 160+46*i, 152, SHADES[g % 2])
+        x = 160+46*i
+        extra = i >= 5 and m.tested
+        trough(s, x, 152, 0 if extra else SHADES[g % 2])
+        if extra:  # these carried the water past the wheel
+            for dx in (-9, 9):
+                line(s, INK, (x+23-dx, 157), (x+23+dx, 175), 8)
+            for dx in (-9, 9):
+                line(s, '#fa7358', (x+23-dx, 157), (x+23+dx, 175), 4)
+    if m.step == CHANNEL:
+        # The water has to land here.
+        y = 122+round(3*sin(t/300))
+        polygon(s, INK, [(380, y-14), (410, y-14), (395, y+9)])
+        polygon(s, GOLD, [(385, y-11), (405, y-11), (395, y+4)])
 
 
 def paddle(s, angle, shade):
@@ -293,24 +305,35 @@ def draw(s, g, painter):
 def status(m):
     """One line: what just happened, or what is in the way."""
     if m.phase == 'flow':
-        return 'Water reaches the wheel, but...' if m.age < 1000 else 'It has nothing to push!'
+        return 'The channel works!' if m.age < 1200 else 'Next, give the water something to push.'
     if m.phase == 'tow':
         return 'The wheel winds in the rope!'
     if m.phase == 'lathe':
         return 'The millwright makes a crank.'
     if m.need and m.tested:
-        gap = m.need-m.total
-        if gap < 0:
-            return f'{-gap} too many. Change the parts.'
-        thing = ('gap' if m.step == CHANNEL else 'slot')+('s' if gap > 1 else '')
-        return f'{gap} {thing} still open. Change the parts.'
+        return ('Add or swap a pile.' if m.total < m.need else
+                'Click a green pile to take it back.')
     return GOALS[m.step]
+
+
+def alert(m):
+    """Why the wheel is still not turning."""
+    if m.phase == 'flow' and m.age >= 1200:
+        return "The wheel can't turn yet. It has no paddles!"
+    if not m.need or not m.tested:
+        return ''
+    gap = m.total-m.need
+    n, many = abs(gap), 's' if abs(gap) > 1 else ''
+    if m.step == CHANNEL:
+        return f"{n} board{many} too {'long' if gap > 0 else 'short'}! Water misses the wheel."
+    return f'{n} paddle{many} too many!' if gap > 0 else f'{n} slot{many} still empty!'
 
 
 def mill_overlay(s, g, button):
     m = g.mill
-    frame(s, g, m, button, 'Bridge', 'Bring the boards ashore', ACTIONS[m.step],
-          not m.need or bool(m.placed))
+    title = 'Make the wheel turn' if m.step < WINCH else 'Bring the boards ashore'
+    frame(s, g, m, button, 'Bridge', title, ACTIONS[m.step],
+          not m.need or bool(m.placed) and not m.tested, alert(m))
     if m.step == DONE and m.phase == 'roam':
         panel(s, (672, 12, 66, 44))
         crank(s, 704, 40)

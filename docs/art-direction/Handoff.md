@@ -17,6 +17,8 @@
 | `family.walk_in`, `pip.walk_right` | `family`, `animal` | `m.families`, `m.leading`, phase `home` |
 | `home.pennant_move`, `home.workshop_open` | `flag`, `house` | phase `home` |
 
+**Keep the alerts.** Each scene's `alert` function gives the red banner that explains a wrong try. Gabe got stuck at the mill without it. Keep the gold arrow where the water must land and the crosses on extra boards.
+
 **Keep readable.** Planks, gaps and supports must stay countable. Both rails must show where ten ends, so a short or long rail is obvious. The pennant currently jumps to the house with no travel motion.
 
 ## 16 December 2026 | 09 | The mill works in simple shapes (F2 and F3)

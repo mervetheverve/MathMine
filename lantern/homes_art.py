@@ -210,9 +210,6 @@ def status(m):
     if m.step == m.last:
         return 'Both families are home! Look, the workshops are open.'
     if m.stage == SUPPORTS:
-        if m.tested:
-            gap = m.missing-m.carry
-            return f'{abs(gap)} '+('more to go.' if gap > 0 else 'too many.')+' Try again.'
         if m.carry:
             return f'{name} needs {FULL[m.target]} in all.'
         return f'{name}: how many are missing?'
@@ -221,12 +218,22 @@ def status(m):
     return f'{name} is ready. Fetch the family.'
 
 
+def alert(m):
+    """Why the house did not stand."""
+    if m.step == m.last or m.stage != SUPPORTS or not m.tested:
+        return ''
+    gap = m.missing-m.carry
+    thing = f"{abs(gap)} support{'s' if abs(gap) > 1 else ''}"
+    return f'The house leans! {thing} still missing.' if gap > 0 else f'{thing} too many!'
+
+
 def homes_overlay(s, g, button):
     m = g.homes
     done = m.step == m.last
     sums = not done and m.stage == SUPPORTS and m.phase in ('roam', 'lean')
     frame(s, g, m, button, 'Ramp', 'Bring both families home',
-          'To the ramp' if done else ACTIONS[m.stage], not sums or m.carry > 0)
+          'To the ramp' if done else ACTIONS[m.stage],
+          not sums or m.carry > 0 and not m.tested, alert(m))
     if sums:
         text(s, status(m), 182, 566, 15)
         start = STANDING[m.target]

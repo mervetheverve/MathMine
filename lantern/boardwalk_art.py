@@ -202,21 +202,25 @@ def draw(s, g, painter):
 def status(m):
     if m.phase == 'rise':
         return 'Both rails match. The ramp is steady!'
-    if m.step == RAILS and m.tested:
-        short = any(n < LENGTH for n in m.totals)
-        long = any(n > LENGTH for n in m.totals)
-        if short and long:
-            return 'One is short, one is long. Swap!'
-        return 'The ramp wobbles. Too short!' if short else 'The ramp wobbles. Too long!'
     if m.step == RAILS and any(m.rails):
         return 'Make both rails 10 long.'
     return GOALS[m.step]
 
 
+def alert(m):
+    """Why the ramp did not hold."""
+    if m.step != RAILS or not m.tested:
+        return ''
+    short = any(n < LENGTH for n in m.totals)
+    if short and any(n > LENGTH for n in m.totals):
+        return 'One rail is short and one is long. Swap!'
+    return f"The ramp wobbles. A rail is too {'short' if short else 'long'}!"
+
+
 def boardwalk_overlay(s, g, button):
     m = g.boardwalk
     frame(s, g, m, button, 'Mill', 'Build a way up to the houses', ACTIONS[m.step],
-          m.step != RAILS or any(m.rails))
+          m.step != RAILS or any(m.rails) and not m.tested, alert(m))
     if m.step == RAILS and any(m.rails) and m.phase in ('roam', 'tilt'):
         text(s, status(m), 168, 566, 15)
         for r, y in ((1, 555), (0, 578)):
