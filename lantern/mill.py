@@ -1,31 +1,35 @@
-"""F2 and F3: lay the channel, mend the wheel and winch the raft ashore.
+"""F2 and F3: lay the channel, mend the wheel, tie the rope and pull the raft in.
 
-State and clock only. Every quantity is a pile of real parts. Picking parts is
-free exploration. Only opening the sluice or fastening the paddles tests them.
+State and clock only. Every quantity is a pile of real parts.
 """
 from math import cos, hypot, pi, sin
 import pygame as pg
-from .site import Site, whole
+from .piles import Job, Piles
+from .site import whole
 
 (CHANNEL, PADDLES, TOWLINE, SLUICE, WINCH, UNLASH, CRANK, DONE) = range(8)
-NEED = {CHANNEL: 5, PADDLES: 8}
-RACKS = {CHANNEL: (2, 4, 3, 1), PADDLES: (5, 4, 3, 4)}
+NEED = {CHANNEL: 5, PADDLES: 8, TOWLINE: 7, WINCH: 9}
+PARTS = {CHANNEL: 'board', PADDLES: 'paddle', TOWLINE: 'rope', WINCH: 'pull'}
+RACKS = {CHANNEL: ((2, 4, 3, 1), (3, 4, 2, 3), (1, 3, 4, 2)),
+         PADDLES: ((5, 4, 3, 4), (6, 3, 2, 5), (7, 2, 6, 1)),
+         TOWLINE: ((5, 3, 2, 6), (4, 6, 3, 2), (5, 1, 6, 3)),
+         WINCH: ((6, 4, 3, 2), (5, 3, 4, 2), (7, 4, 2, 3))}
 # Where the hero stands to work on each step.
 SPOTS = ((128, 424), (470, 424), (565, 424), (128, 424), (655, 424), (600, 492), (690, 424),
          (690, 424))
 # What the beetle lands on when the child is stuck.
 CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (650, 310), (600, 460), (735, 300),
           (735, 300))
-ACTIONS = ('Open the sluice', 'Fasten paddles', 'Reset the rope', 'Open the sluice',
+ACTIONS = ('Open the sluice', 'Fasten paddles', 'Tie the rope', 'Open the sluice',
            'Pull the winch', 'Untie the raft', 'Make a crank', 'To the landing')
 GOALS = ('Click boards to fill all 5 gaps.', 'Click paddles to fill all 8 slots.',
-         'The rope fell off the winch. Put it back.', 'The wheel is ready. Let the water in!',
-         'The wheel is turning! Pull in the raft.', 'The boards are here! Untie the raft.',
+         'The rope snapped! Fill all 7 gaps.', 'The wheel is ready. Let the water in!',
+         'The landing is 9 spaces away. Make 9.', 'The boards are here! Untie the raft.',
          'Now make a crank for the pump.', 'You got the boards and a pump crank!')
-TITLES = ('Bring water to the wheel', 'Give the wheel 8 paddles', 'Put the rope back',
-          'Make the wheel turn') + ('Bring the boards ashore',)*4
-TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, reseat=500, start=1200, tow=3800,
-             unlash=900, lathe=1500)
+TITLES = ('Bring water to the wheel', 'Give the wheel 8 paddles', 'Tie the raft to the winch',
+          'Make the wheel turn', 'Pull the raft 9 spaces') + ('Bring the boards ashore',)*3
+TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, snap=1100, reseat=500, start=1200,
+             tow=3800, drift=3000, unlash=900, lathe=1500)
 # The phase and sound that follow each finished step.
 RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'chime'),
            ('tow', 'select'), ('unlash', 'wood'), ('lathe', 'wood'))
@@ -35,17 +39,8 @@ GATE = pg.Rect(128, 118, 34, 162)
 HOTSPOTS = (GATE, pg.Rect(318, 180, 174, 174), pg.Rect(535, 225, 100, 200), GATE,
             pg.Rect(625, 290, 50, 75), pg.Rect(535, 440, 130, 90), pg.Rect(680, 160, 120, 190),
             pg.Rect(0, 0, 0, 0))
-
-
-def rack_rect(step, i):
-    """Parts lie side by side, so a pile's width is its quantity."""
-    left = 14 + sum(n*15+18 for n in RACKS[step][:i])
-    return pg.Rect(left, 290, RACKS[step][i]*15+10, 46)
-
-
-def chip_rect(i):
-    """The chosen numbers in the bottom bar."""
-    return pg.Rect(296+i*56, 551, 40, 30)
+LANDING = 150, 50  # where the raft starts, and the length of one pull
+KNOTS = (705, 440), (606, 276)  # the snapped rope ran from the pulley to the winch
 
 
 def slot_point(i, angle=0):
@@ -56,50 +51,46 @@ def slot_point(i, angle=0):
     return WHEEL[0]+RADIUS*cos(a), WHEEL[1]+RADIUS*sin(a)
 
 
-class Mill(Site):
+def rope_point(i):
+    """Middle of rope gap i. Past 7 the pieces lie on the grass."""
+    if i >= NEED[TOWLINE]:
+        return 350+(i-7)*26, 387
+    (a, b), (c, d) = KNOTS
+    p = (i+.5)/NEED[TOWLINE]
+    return a+(c-a)*p, b+(d-b)*p
+
+
+class Mill(Piles):
     name = 'mill'
     last = DONE
     spots, causes, times = SPOTS, CAUSES, TIMES
     proud = ('tow', 'unlash', 'lathe')
+    misses = ('spill', 'loose', 'snap', 'drift')
 
     def __init__(self):
         super().__init__()
-        self.placed = []
-        self.tries = [0, 0]  # different wrong tests at the channel and the wheel
-        self.last_try = None
+        self.tries = [0]*len(NEED)  # different wrong tries at each problem
         self.angle = self.drum = 0.0
+
+    @property
+    def job(self):
+        if self.step in NEED:
+            return Job(NEED[self.step], RACKS[self.step][self.variant], PARTS[self.step])
+
+    def missed(self):
+        self.tries[list(NEED).index(self.step)] += 1
 
     def record(self):
         return dict(step=self.step, placed=self.placed, tries=self.tries)
 
     def restore(self, data):
         super().restore(data)
-        placed, tries = data.get('placed', []), data.get('tries', [0, 0])
-        piles = len(RACKS.get(self.step, ()))
-        if not isinstance(placed, list) or not all(whole(n, piles) for n in placed):
+        self.restore_piles(data)
+        tries = data.get('tries', [0, 0])
+        if not isinstance(tries, list) or len(tries) not in (2, len(NEED)) or not all(
+                whole(n, 10**6) for n in tries):
             raise ValueError
-        if not isinstance(tries, list) or len(tries) != 2 or not all(
-                whole(n, 10**6) for n in tries) or len(set(placed)) != len(placed):
-            raise ValueError
-        self.placed, self.tries = placed.copy(), tries.copy()
-
-    @property
-    def need(self):
-        return NEED.get(self.step, 0)
-
-    @property
-    def groups(self):
-        """Sizes of the piles in use, in the order they were chosen."""
-        return [RACKS[self.step][i] for i in self.placed] if self.need else []
-
-    @property
-    def total(self):
-        return sum(self.groups)
-
-    @property
-    def tested(self):
-        """These same parts were just tested and did not fit."""
-        return bool(self.placed) and self.last_try == sorted(self.placed)
+        self.tries = tries+[0]*(len(NEED)-len(tries))  # older saves had two problems
 
     @property
     def wet(self):
@@ -118,85 +109,46 @@ class Mill(Site):
         """Raft travel from 0 (stuck) to 1 (docked)."""
         if self.phase == 'tow':
             return min(1, self.age/TIMES['tow'])
+        if self.phase == 'drift':  # goes as far as it was pulled, then floats back
+            return min(12, self.total)/NEED[WINCH]*max(0, sin(pi*min(1, self.age/TIMES['drift'])))
         return float(self.step >= UNLASH)
 
     @property
     def raft(self):
         return 150+450*self.tow, 492
 
-    def toggle(self, g, i):
-        """Put a pile in place or take it back. This is never a mistake."""
-        if self.phase != 'roam' or not self.need:
-            return
-        if i in self.placed:
-            self.placed.remove(i)
-        else:
-            self.placed.append(i)
-        g.cue('select')
-        g.save()
-
     def work(self, g):
         self.facing = 2
-        if self.need and not self.placed:
-            self.ask_for_hint()
-        elif self.need and self.total != self.need:
-            if not self.tested:
-                self.tries[self.step] += 1
-                self.last_try = sorted(self.placed)
-            self.begin('spill' if self.step == CHANNEL else 'loose')
-            g.cue('miss')
-            g.save()
-        elif self.step == DONE:
+        if self.step == DONE:
             g.sites['boardwalk'].enter(g)
-        else:
-            self.placed, self.last_try = [], None
+        elif not self.job or self.fits(g, self.misses[list(NEED).index(self.step)]):
+            self.clear()
             self.finish(g, *RESULTS[self.step])
 
-    def choose_key(self, g, k):
-        if k == pg.K_BACKSPACE and self.placed:
-            self.toggle(g, self.placed[-1])
-        elif self.need and pg.K_1 <= k <= pg.K_9:
-            # Keys name the number on a pile. Take a free one, else put one back.
-            same = [i for i, n in enumerate(RACKS[self.step]) if n == k-pg.K_0]
-            free = [i for i in same if i not in self.placed]
-            if same:
-                self.toggle(g, (free or same[::-1])[0])
-
-    def part_at(self, p):
-        """Number of the board or paddle place at p, or None."""
-        if self.step == CHANNEL and 140 <= p[1] <= 192:
-            i = int((p[0]-160)//SECTION)
-            return i if 0 <= i < max(NEED[CHANNEL], self.total) else None
-        if self.step == PADDLES:
-            for i in range(max(NEED[PADDLES], self.total)):
-                x, y = slot_point(i)
-                if hypot(p[0]-x, p[1]-y) < (24 if i < 8 else 14):
-                    return i
+    def place_at(self, p):
+        x, y = p
+        if self.step == CHANNEL:
+            i = int((x-160)//SECTION)
+            return i if 140 <= y <= 192 and 0 <= i < max(5, self.total) else None
+        if self.step == WINCH:
+            i = int((x-LANDING[0])//LANDING[1])
+            return i if 424 <= y <= 446 and 0 <= i < max(9, self.total) else None
+        point = slot_point if self.step == PADDLES else rope_point
+        for i in range(max(self.job.need, self.total)):
+            a, b = point(i)
+            if hypot(x-a, y-b) < (24 if i < 8 and self.step == PADDLES else 14):
+                return i
         return None
 
     def choose_click(self, g, p):
-        for i, pile in enumerate(self.placed):
-            if chip_rect(i).inflate(8, 10).collidepoint(p):
-                self.toggle(g, pile)
-                return True
-        for i in range(len(RACKS.get(self.step, ()))):
-            if rack_rect(self.step, i).inflate(8, 10).collidepoint(p):
-                self.toggle(g, i)
-                return True
-        part = self.part_at(p)
-        if part is not None:
-            # A placed part goes back with its pile. An empty place shows what fits it.
-            owners = [pile for pile in self.placed for _ in range(RACKS[self.step][pile])]
-            if part < len(owners):
-                self.toggle(g, owners[part])
-            else:
-                self.nudge()
-        elif self.step == PADDLES and HOTSPOTS[PADDLES].collidepoint(p):
-            self.nudge()
-        elif HOTSPOTS[self.step].collidepoint(p):
-            self.visit()
-        else:
+        if super().choose_click(g, p):
+            return True
+        if not HOTSPOTS[self.step].collidepoint(p):
             return False
+        if self.step in (PADDLES, TOWLINE):
+            self.nudge()
+        else:
+            self.visit()
         return True
 
     def ground(self, x, y):
@@ -207,5 +159,5 @@ class Mill(Site):
 
     def animate(self, dt):
         self.angle += dt*.003*self.speed
-        if self.phase == 'tow':
+        if self.phase in ('tow', 'drift'):
             self.drum += dt*.006

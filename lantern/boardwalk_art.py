@@ -6,13 +6,14 @@ from math import cos, pi, sin
 import pygame as pg
 from pygame.draw import circle, line, polygon
 from .art import BROWN, GOLD, INK, IVORY, LIGHT, box, panel, text, timber, star
-from .boardwalk import (ACTIONS, BUNDLES, DONE, FOOT, GOALS, LENGTH, OFFSETS, PIP, PLOTS, RAILS,
-                        ROPE, TIMES, TOP, bundle_rect, chip_rect, path, plot_rect)
-from .site_art import SHADES, actors, blink, chip, frame, guide, river, sky, spotlight
+from .boardwalk import (ACTIONS, DONE, FOOT, GOALS, LENGTH, OFFSETS, PIP, PLOTS, RAILS,
+                        ROPE, TIMES, TOP, board_rect, bundle_rect, path, plot_rect, rail_chip)
+from .homes import FULL, STANDING
+from .site_art import (COLORS, SHADES, actors, blink, chip, cross, extra, frame, guide, laid, pile_alert,
+                       pile_pointers, pile_sum, rack, river, sky, spotlight)
 
 UNIT = (TOP[0]-FOOT[0])/LENGTH
 SLOPE = (TOP[1]-FOOT[1])/(TOP[0]-FOOT[0])
-HOMES = ((5, 2), (7, 3))  # all supports, supports still standing
 
 
 def backdrop(s, t):
@@ -37,10 +38,10 @@ def roof(s, x, y, size=26):
     line(s, '#98edb7', (x-size//2, y-size//2), (x, y-size+6), 2)
 
 
-def home(s, i):
+def home(s, m, i):
     """Dashed outline of a lost house above the supports that are left."""
     x = PLOTS[i]
-    total, left = HOMES[i]
+    total, left = FULL[i], STANDING[m.variant][i]
     for j in range(total):
         px = round(x-44+j*88/(total-1))
         if j < left:
@@ -92,13 +93,13 @@ def slot(s, rail, i, bright):
 
 def rails(s, m, t):
     for r in (1, 0):  # back rail first
-        laid = [g for g, n in enumerate(m.groups[r]) for _ in range(n)]
-        misfit = m.phase == 'tilt' and len(laid) != LENGTH
+        planks = [g for g, n in enumerate(m.rail_groups[r]) for _ in range(n)]
+        misfit = m.phase == 'tilt' and len(planks) != LENGTH
         flash = misfit and int(m.age/180) % 2
         dy = 4*sin(m.age/70) if misfit else 0
-        for i in range(max(LENGTH, len(laid))):
-            if i < len(laid):
-                plank(s, r, i, 2 if flash and i >= LENGTH else laid[i] % 2, dy)
+        for i in range(max(LENGTH, len(planks))):
+            if i < len(planks):
+                plank(s, r, i, 2 if flash and i >= LENGTH else planks[i] % 2, dy)
             else:
                 slot(s, r, i, flash or blink(m, t))
         if m.phase == 'roam' and m.active == r and len(m.rails[r]) < 2:
@@ -108,25 +109,54 @@ def rails(s, m, t):
             polygon(s, GOLD, [(x-12, y-7), (x+3, y), (x-12, y+7)])
 
 
-def ramp(s, m):
-    """The finished ramp. Steps are laid across the two rails."""
+def ramp(s, m, t):
+    """Steps are laid across the two rails, one for each plank of length."""
     p = min(1, m.age/(TIMES['rise']*.8)) if m.phase == 'rise' else 1
     for x in (TOP[0]-90, TOP[0]-210):
         line(s, INK, (x, path(x)), (x, 432), 10)
         line(s, '#8c5a34', (x, path(x)), (x, 432), 6)
-    for i in range(round(2*LENGTH*p)):
-        x = FOOT[0]+i*UNIT/2
-        y, ny = path(x), path(x+UNIT/2)
-        w = UNIT/2-1
+    steps = laid(m) if m.step == PIP and m.job else [None]*LENGTH
+    if m.phase == 'rise':
+        steps = steps[:round(len(steps)*p)]
+    shake = 3*sin(m.age/60) if m.phase == 'tilt' and m.step == PIP else 0
+    for i in range(max(LENGTH, len(steps))):
+        x = FOOT[0]+i*UNIT
+        y, ny = path(x)+shake, path(x+UNIT)+shake
+        w = UNIT-3
+        if i >= len(steps):
+            polygon(s, GOLD if blink(m, t) else '#33507a',
+                    [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)])
+            polygon(s, IVORY, [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)], 2)
+            continue
         polygon(s, INK, [(x, y-20), (x+w, ny-20), (x+w, ny+9), (x, y+9)])
-        polygon(s, '#f5ae51' if i % 2 else '#e99543',
+        polygon(s, COLORS[steps[i]],
                 [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)])
+        if m.step == PIP and extra(m, i):
+            cross(s, x+w/2, (y+ny)/2-6, 7)
     for r, dy in ((0, 8), (1, -20)):
-        for g, i in enumerate([g for g, n in enumerate(m.groups[r]) for _ in range(n)]):
+        for g, i in enumerate([g for g, n in enumerate(m.rail_groups[r]) for _ in range(n)]):
             x = FOOT[0]+g*UNIT
             y, ny = path(x)+dy, path(x+UNIT)+dy
             line(s, INK, (x, y), (x+UNIT, ny), 8)
             line(s, '#ffcd70' if i % 2 == 0 else '#44ad8b', (x, y), (x+UNIT-2, ny), 4)
+
+
+def walkway(s, m, t):
+    """The boards between the two houses. The storm took some."""
+    if m.step != ROPE or m.phase == 'unload' or not m.job:
+        return
+    boards = laid(m)
+    shake = round(2*sin(m.age/60)) if m.phase == 'tilt' else 0
+    box(s, INK, (board_rect(0).x-3, 253, 13*m.job.need+6, 32), 3)
+    for i in range(max(m.job.need, len(boards))):
+        r = board_rect(i).inflate(-2, -2)
+        if i < len(boards):
+            box(s, COLORS[boards[i]], r.move(0, shake), 2)
+            if extra(m, i):
+                cross(s, *r.center, 5)
+        else:
+            box(s, GOLD if blink(m, t) else '#272039', r, 2)
+            box(s, IVORY, r, 2, 1)
 
 
 def raft(s, m):
@@ -135,9 +165,10 @@ def raft(s, m):
     for i in range(16):
         timber(s, 18+i*25+bob, 454, 24, 68, i % 2)
     if m.step > RAILS:
+        rack(s, m, lambda s, x, y, i: timber(s, x, y+1, 14, 18, i % 2))
         return
-    for i, n in enumerate(BUNDLES):
-        r = bundle_rect(i)
+    for i, n in enumerate(m.bundles):
+        r = bundle_rect(i, m.variant)
         used = any(i in rail for rail in m.rails)
         box(s, INK, r.inflate(4, 4), 6)
         box(s, '#4a3a3a' if used else '#272039', r, 5)
@@ -185,12 +216,13 @@ def draw(s, g, painter):
     t = 0 if g.reduced else m.now
     backdrop(s, t)
     for i in (0, 1):
-        home(s, i)
+        home(s, m, i)
     raft(s, m)
     if m.step == RAILS:
         rails(s, m, t)
     else:
-        ramp(s, m)
+        ramp(s, m, t)
+        walkway(s, m, t)
     deliveries(s, m)
     cart(s, m)
     actors(s, g, m, painter, t, m.phase in ('rise', 'unload'))
@@ -211,7 +243,9 @@ def status(m):
 
 def alert(m):
     """Why the ramp did not hold."""
-    if m.step != RAILS or not m.tested:
+    if m.step != RAILS:
+        return pile_alert(m)
+    if not m.rails_tested:
         return ''
     short = any(n < LENGTH for n in m.totals)
     if short and any(n > LENGTH for n in m.totals):
@@ -221,36 +255,45 @@ def alert(m):
 
 def pointers(m):
     """What to click next and the words beside it. Empty when only the button is left."""
-    if m.phase != 'roam' or m.step != RAILS or any(m.rails) and not m.tested and not m.nudged:
+    if m.step != RAILS:
+        return pile_pointers(m)
+    if m.phase != 'roam' or any(m.rails) and not m.rails_tested and not m.nudged:
         return [], ''
     used = m.rails[0]+m.rails[1]
-    full = len(used) == len(BUNDLES)
-    rects = [bundle_rect(i) for i in range(len(BUNDLES)) if full or i not in used]
+    full = len(used) == len(m.bundles)
+    rects = [bundle_rect(i, m.variant) for i in range(len(m.bundles)) if full or i not in used]
     return rects, 'Click to take one back' if full else 'Click the planks'
 
 
 def boardwalk_overlay(s, g, button):
     m = g.boardwalk
-    frame(s, g, m, button, 'Mill', 'Build a way up to the houses', ACTIONS[m.step],
-          m.step != RAILS or any(m.rails) and not m.tested, alert(m), m.step != RAILS)
     t = 0 if g.reduced else m.now
-    if m.step in (PIP, ROPE):
-        spotlight(s, plot_rect(m.step-PIP), blink(m, t))
-    rects, words = pointers(m)
-    if rects:
-        guide(s, t, rects, words, (470, 487), False)
+    if m.step == RAILS:
+        ready = any(m.rails) and not m.rails_tested
+    else:
+        ready = not m.job or bool(m.placed) and not m.tested
+    title = 'Build a way up to the houses'
+    if m.job:
+        title = f"The {'ramp' if m.step == PIP else 'walkway'} needs {m.job.need} {m.job.part}s"
+    action = ('Lay the steps', 'Lay the boards')[m.step-PIP] if m.job else ACTIONS[m.step]
+    frame(s, g, m, button, 'Mill', title, action, ready, alert(m), m.step != RAILS and not m.job)
     if m.step == RAILS and any(m.rails) and m.phase in ('roam', 'tilt'):
         text(s, status(m), 150, 566, 15)
         for r, y in ((1, 555), (0, 578)):
             text(s, ('Front', 'Back')[r], 322, y, 16, GOLD)
-            for i, n in enumerate(m.groups[r]):
-                chip(s, chip_rect(r, i), n)
-            if len(m.groups[r]) == 2:
-                text(s, '+', chip_rect(r, 0).right+8, y, 16, GOLD)
+            for i, n in enumerate(m.rail_groups[r]):
+                chip(s, rail_chip(r, i), n)
+            if len(m.rail_groups[r]) == 2:
+                text(s, '+', rail_chip(r, 0).right+8, y, 16, GOLD)
             # Totals appear only after a test, so adding stays the child's job.
-            if m.tested:
+            if m.rails_tested:
                 text(s, f'= {m.totals[r]}', 478, y, 17, GOLD)
-            elif not m.groups[r]:
+            elif not m.rail_groups[r]:
                 text(s, '?', 372, y, 17, GOLD)
-    else:
+    elif not pile_sum(s, m, f'{m.job.start} {m.job.part}s are in. How many more?' if m.job else ''):
         text(s, status(m), 282, 566, 17)
+    if m.step in (PIP, ROPE) and not m.job:
+        spotlight(s, plot_rect(m.step-PIP), blink(m, t))
+    rects, words = pointers(m)
+    if rects:
+        guide(s, t, rects, words, (470, 487), False)

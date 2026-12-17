@@ -12,6 +12,7 @@ ACTION = pg.Rect(556, 547, 226, 42)
 SPEED = .235
 HINT_AFTER = 6000
 NUDGE = 3000
+VARIANTS = 3  # sets of numbers, so a replay is not the same sums
 
 
 def whole(value, limit):
@@ -28,6 +29,7 @@ class Site:
     causes = ()        # what the beetle lands on when the child is stuck
     times = {}         # length of each phase
     proud = ()         # phases that end with the success sound
+    variant = 0        # which set of numbers this game uses
 
     def __init__(self):
         self.step = 0

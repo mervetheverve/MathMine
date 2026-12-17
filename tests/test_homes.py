@@ -1,4 +1,5 @@
 """Finish both homes with real input. Never use a live save."""
+from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -11,8 +12,9 @@ import pygame as pg
 
 from lantern.boardwalk import DONE as WALK_DONE
 from lantern.homes import (ACTIONS, FAMILY, HOME, PIP, ROOF, ROPE, STOCK, SUPPORTS, WAITING,
-                           house_rect, support_rect)
+                           house_rect, shingle_rect, support_rect)
 from lantern.art import font
+from solve import answers, solve
 from lantern.homes_art import alert
 from lantern.site_art import ALERT
 from lantern.mill import DONE as MILL_DONE
@@ -67,6 +69,7 @@ class HomesTests(unittest.TestCase):
                     self.assertEqual(self.m.target, h)
                     keydown(self.g, (pg.K_3, pg.K_4)[h])
                     for stage in (ROOF, FAMILY, HOME):
+                        solve(self.g)
                         self.act()
                         self.assertEqual(self.m.stages[h], stage)
                 self.assertEqual((self.m.step, self.m.stock, self.m.tries), (6, 0, [0, 0]))
@@ -83,6 +86,9 @@ class HomesTests(unittest.TestCase):
                 click(self.g, support_rect(i).center)
             self.assertEqual(self.m.carry, need)
             for _ in range(3):
+                if self.m.job:
+                    for i in answers(self.m.job)[0]:
+                        click(self.g, self.m.rack_rect(i).center)
                 click(self.g, ACTION.center)
                 self.tick(9000)
             self.assertEqual(self.m.stages[h], HOME)
@@ -118,7 +124,7 @@ class HomesTests(unittest.TestCase):
         self.assertEqual((self.m.stages, self.m.stock), ([ROOF, SUPPORTS], 4))
 
     def test_family_follows_and_waits_if_left(self):
-        self.m.stages, self.m.step = [FAMILY, SUPPORTS], 2
+        self.m.stages, self.m.step, self.m.laid = [FAMILY, SUPPORTS], 2, [True, False]
         keydown(self.g, pg.K_SPACE)
         while not self.m.leading:
             self.g.update(20)
@@ -137,6 +143,7 @@ class HomesTests(unittest.TestCase):
         for h, key in ((PIP, pg.K_3), (ROPE, pg.K_4)):
             keydown(self.g, key)
             for stage in (ROOF, FAMILY, HOME):
+                solve(self.g)
                 keydown(self.g, pg.K_SPACE)
                 while self.m.phase == 'roam':
                     self.g.update(20)
@@ -183,6 +190,33 @@ class HomesTests(unittest.TestCase):
         self.act()
         click(self.g, CHIP.center)
         self.assertEqual((self.m.carry, self.m.phase), (0, 'roam'))
+
+    def test_roofs_and_ladders_need_the_right_number(self):
+        for h in (PIP, ROPE):
+            for stage in (ROOF, FAMILY):
+                for size in range(1, 5):
+                    for piles in combinations(range(4), size):
+                        with self.subTest(h=h, stage=stage, piles=piles):
+                            self.m.__init__()
+                            self.m.stages[h], self.m.step, self.m.target = stage, stage, h
+                            for i in piles:
+                                self.m.toggle(self.g, i)
+                            fits = piles in answers(self.m.job)
+                            self.m.work(self.g)
+                            done = self.m.laid[h] or self.m.stages[h] > stage
+                            self.assertEqual((done, self.m.tries[h]), (fits, int(not fits)))
+                            self.draw()
+                            self.assertEqual(Scene(self.path).homes.laid, self.m.laid)
+
+    def test_changing_house_puts_the_piles_back(self):
+        self.m.stages, self.m.step = [ROOF, ROOF], 2
+        keydown(self.g, pg.K_4)
+        self.assertEqual(self.m.total, 4)
+        keydown(self.g, pg.K_TAB)
+        self.assertEqual((self.m.target, self.m.placed), (ROPE, []))
+        click(self.g, self.m.rack_rect(0).center)
+        click(self.g, shingle_rect(ROPE, 0).center)  # a laid shingle comes off again
+        self.assertEqual(self.m.placed, [])
 
 
 if __name__ == '__main__':

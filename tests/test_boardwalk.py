@@ -14,6 +14,7 @@ from lantern.boardwalk import (ACTIONS, BUNDLES, CART_START, DONE, FOOT, OFFSETS
                                RAILS, ROPE, TOP, bundle_rect, path)
 from lantern.mill import DONE as MILL_DONE
 from lantern.play import Painter, Scene, click, keydown, overlay
+from solve import answers, solve
 from lantern.site import ACTION, HINT_AFTER, RETURN
 
 BEFORE = dict(bag=[], splits=[1, 1, 2], crossed=True, mill=dict(step=MILL_DONE))
@@ -56,9 +57,10 @@ class BoardwalkTests(unittest.TestCase):
 
     def test_whole_job_by_keyboard(self):
         self.put(6, 4, 7, 3)
-        self.assertEqual(self.m.groups, [[6, 4], [7, 3]])
+        self.assertEqual(self.m.rail_groups, [[6, 4], [7, 3]])
         for step in (RAILS, PIP, ROPE):
             self.assertEqual(self.m.step, step)
+            solve(self.g)
             self.act()
         self.assertEqual((self.m.step, self.m.tries), (DONE, 0))
         self.assertEqual(self.m.cart, PLOTS[1]-14)
@@ -67,8 +69,11 @@ class BoardwalkTests(unittest.TestCase):
 
     def test_whole_job_by_mouse(self):
         for n in (7, 3, 4, 6):
-            click(self.g, bundle_rect(BUNDLES.index(n)).center)
+            click(self.g, bundle_rect(BUNDLES[0].index(n)).center)
         for step in (PIP, ROPE, DONE):
+            if self.m.job:
+                for i in answers(self.m.job)[0]:
+                    click(self.g, self.m.rack_rect(i).center)
             click(self.g, ACTION.center)
             self.tick(9000)
             self.assertEqual(self.m.step, step)
@@ -79,7 +84,7 @@ class BoardwalkTests(unittest.TestCase):
                 self.m.__init__()
                 self.m.rails = [list(pair), [i for i in range(4) if i not in pair]]
                 self.m.work(self.g)
-                fits = sum(BUNDLES[i] for i in pair) == 10
+                fits = sum(BUNDLES[0][i] for i in pair) == 10
                 self.assertEqual(self.m.step, int(fits))
                 self.assertEqual(self.m.tries, int(not fits))
 
@@ -87,7 +92,7 @@ class BoardwalkTests(unittest.TestCase):
         self.put(6, 3, 7, 4)
         for _ in range(2):
             self.act()
-        self.assertEqual((self.m.totals, self.m.tries, self.m.tested), ([9, 11], 1, True))
+        self.assertEqual((self.m.totals, self.m.tries, self.m.rails_tested), ([9, 11], 1, True))
         self.put(3, 4, 4, 3)  # take both off, then swap them
         self.assertEqual(self.m.totals, [10, 10])
         self.act()
@@ -97,12 +102,12 @@ class BoardwalkTests(unittest.TestCase):
         middle = (FOOT[0]+TOP[0])//2
         click(self.g, (middle, path(middle)+OFFSETS[1]))
         self.put(7)
-        self.assertEqual(self.m.groups, [[], [7]])
+        self.assertEqual(self.m.rail_groups, [[], [7]])
         keydown(self.g, pg.K_TAB)
         self.put(6)
-        self.assertEqual(self.m.groups, [[6], [7]])
+        self.assertEqual(self.m.rail_groups, [[6], [7]])
         keydown(self.g, pg.K_BACKSPACE)
-        self.assertEqual(self.m.groups, [[], [7]])
+        self.assertEqual(self.m.rail_groups, [[], [7]])
 
     def test_the_bank_is_too_high_until_the_ramp_stands(self):
         for _ in range(200):
@@ -110,6 +115,13 @@ class BoardwalkTests(unittest.TestCase):
         self.assertEqual(self.m.pos, (470, 424))
         self.put(6, 4, 7, 3)
         self.act()
+        for _ in range(200):
+            self.g.update(20, 0)
+        self.assertEqual(self.m.pos, (470, 424))  # rails alone cannot be climbed
+        solve(self.g)
+        keydown(self.g, pg.K_SPACE)
+        while not self.m.laid:
+            self.g.update(20)
         for _ in range(200):
             self.g.update(20, 2)  # holding Up climbs the ramp
         self.m.ground(0, 0)
@@ -123,6 +135,7 @@ class BoardwalkTests(unittest.TestCase):
     def test_letting_go_of_the_cart_is_safe(self):
         self.put(6, 4, 7, 3)
         self.act()
+        solve(self.g)
         keydown(self.g, pg.K_SPACE)
         self.tick(1600)
         self.assertTrue(CART_START < self.m.cart < PLOTS[0]-14)
@@ -137,10 +150,11 @@ class BoardwalkTests(unittest.TestCase):
     def test_resume_at_every_step(self):
         self.put(6, 4)
         g = Scene(self.path)
-        self.assertEqual((g.mode, g.boardwalk.groups, g.boardwalk.active),
+        self.assertEqual((g.mode, g.boardwalk.rail_groups, g.boardwalk.active),
                          ('boardwalk', [[6, 4], []], 1))
         self.put(7, 3)
         for step in (RAILS, PIP, ROPE):
+            solve(self.g)
             keydown(self.g, pg.K_SPACE)
             while self.m.phase == 'roam':
                 self.g.update(20)
@@ -176,7 +190,7 @@ class BoardwalkTests(unittest.TestCase):
             self.assertLess(font(24).size(label)[0], ACTION.w-14, label)
 
     def test_numbers_and_laid_planks_can_be_clicked_away(self):
-        from lantern.boardwalk import FOOT, OFFSETS, chip_rect, path
+        from lantern.boardwalk import FOOT, OFFSETS, rail_chip, path
         for rail in (0, 1):
             for i in (0, 1):
                 for by_number in (True, False):
@@ -185,13 +199,33 @@ class BoardwalkTests(unittest.TestCase):
                     self.act()
                     bundle = self.m.rails[rail][i]
                     x = FOOT[0]+(17 if not i else 34*8+17)
-                    at = chip_rect(rail, i).center if by_number else (x, path(x)+OFFSETS[rail])
+                    at = rail_chip(rail, i).center if by_number else (x, path(x)+OFFSETS[rail])
                     click(self.g, at)
                     self.assertNotIn(bundle, self.m.rails[rail])
                     self.assertEqual(sum(map(len, self.m.rails)), 3)
                     self.assertEqual(self.m.active, rail)  # the next bundle goes here
                     self.painter.draw(self.screen, self.g)
                     overlay(self.screen, self.g)
+
+    def test_steps_and_walkway_need_the_missing_number(self):
+        rails = dict(rails=[[0, 2], [1, 3]])
+        for step in (PIP, ROPE):
+            for size in range(1, 5):
+                for piles in combinations(range(4), size):
+                    with self.subTest(step=step, piles=piles):
+                        self.g.reset()
+                        self.g.restore(dict(BEFORE, site='boardwalk',
+                                            boardwalk=dict(rails, step=step)))
+                        for i in piles:
+                            self.m.toggle(self.g, i)
+                        fits = piles in answers(self.m.job)
+                        self.m.work(self.g)
+                        self.assertEqual((self.m.laid, self.m.tries), (fits, int(not fits)))
+                        self.painter.draw(self.screen, self.g)
+                        overlay(self.screen, self.g)
+                        if fits:  # closing the game now keeps the boards
+                            self.g.save()
+                            self.assertTrue(Scene(self.path).boardwalk.laid)
 
 
 if __name__ == '__main__':

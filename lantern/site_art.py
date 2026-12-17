@@ -1,11 +1,14 @@
 """Simple shapes and interface shared by the World 1 building sites."""
 from math import sin
 from pygame.draw import circle, line, polygon
-from .art import GOLD, INK, IVORY, box, font, panel, text
+from .art import GOLD, INK, IVORY, NAVY, box, font, panel, text
+from .piles import chip_rect
 from .site import ACTION, RETURN, SITE_PAUSE
 
 WATER, FOAM = '#3fb3c9', '#b9f5ee'
 ALERT = (150, 8, 580, 58)
+# Parts already there, then two colors that take turns. None of them is the blinking gold.
+COLORS = {None: '#b86f3d', 1: '#44ad8b', 2: '#a08be0'}
 SHADES = (1, 2)  # two timber colors, so each pile stays visible after joining
 
 
@@ -109,6 +112,83 @@ def guide(s, t, rects, words, at, down=True):
         arrow(s, x+w//2, y+30, t)
     else:
         arrow(s, x-24, y, t, False)
+
+
+def rack(s, m, icon):
+    """The piles on offer. icon(s, x, y, i) draws one part in a 14 x 20 space."""
+    if not m.choosing:
+        return
+    for i, n in enumerate(m.job.rack):
+        r = m.rack_rect(i)
+        used = i in m.placed
+        if used:
+            box(s, '#4f8038', r, 6)
+            box(s, IVORY, r, 6, 2)
+        else:
+            box(s, INK, r.move(0, 3), 6)
+            box(s, NAVY, r, 6)
+            for j in range(n):
+                icon(s, r.x+5+j*15, r.y+21, j)
+        text(s, n, r.centerx, r.y+11, 17, IVORY if used else GOLD)
+
+
+def laid(m):
+    """Color of each filled place. None marks one that was there from the start."""
+    return [None]*m.job.start+[SHADES[g % 2] for g, n in enumerate(m.groups) for _ in range(n)]
+
+
+def extra(m, i):
+    """True if part i was one too many in the last try."""
+    return m.tested and i >= m.job.need
+
+
+def pile_pointers(m):
+    """What to click next and the words beside it. Empty while the child is adding."""
+    if m.phase != 'roam' or not m.job or m.placed and not m.tested and not m.nudged:
+        return [], ''
+    over = m.tested and m.total > m.job.need
+    rects = [m.rack_rect(i) for i in range(len(m.job.rack)) if (i in m.placed) == over]
+    if over:
+        return rects, 'Click one to take it back'
+    if m.tested and rects:
+        return rects, 'Add one of these'
+    return rects, f'Click the {m.job.part}s'
+
+
+def pile_alert(m):
+    """Why the last try did not work."""
+    if not m.choosing or not m.tested:
+        return ''
+    gap = m.total-m.job.need
+    many = 's' if abs(gap) > 1 else ''
+    return (f'{gap} {m.job.part}{many} too many!' if gap > 0 else
+            f'{-gap} more {m.job.part}{many} needed!')
+
+
+def pile_sum(s, m, goal):
+    """The sum so far, in the bottom bar. False if there is nothing to show yet."""
+    if not m.choosing or not m.placed and not m.job.start:
+        return False
+    if m.tested:
+        goal = 'Click a number to take it back.' if m.total > m.job.need else 'Add or swap a pile.'
+    elif m.placed:
+        goal = f'Make {m.job.need}, then press the button.'
+    text(s, goal, 152, 566, 15)
+    if m.job.start:
+        text(s, f'{m.job.start} +', 300, 565, 20, GOLD)
+    x = chip_rect(0, m.job.start).x
+    for i, n in enumerate(m.groups):
+        r = chip_rect(i, m.job.start)
+        if i:
+            text(s, '+', r.x-6, 565, 20, GOLD)
+        chip(s, r, n)
+        x = r.right
+    # The total appears only after a test, so adding stays the child's job.
+    if not m.placed:
+        text(s, f'?  =  {m.job.need}', x+36, 565, 20, GOLD)
+    elif m.tested:
+        text(s, f'= {m.total}', x+23, 565, 20, GOLD)
+    return True
 
 
 def frame(s, g, m, button, back, title, action, ready, alert='', only=False):

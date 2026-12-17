@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 10](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 11](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
 
@@ -30,7 +30,7 @@ The courtyard is a demo only. The bridge now leads to the old mill. Click the tr
 
 ## The old mill
 
-Cross the bridge and press Space. The village's boards are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then reset the rope, open the sluice, pull the winch, untie the raft and make the pump crank. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
+Cross the bridge and press Space. The village's boards are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then tie 7 gaps of snapped rope, open the sluice, pull the raft 9 spaces along the bank, untie it and make the pump crank. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
 
 ## The Lantern Crossing
 
@@ -40,15 +40,15 @@ Cross the bridge and press Space. The village's boards are stuck on a raft acros
 
 Walk with arrows or WASD, or click the stones. Press Space or click the landing to build. In the tray, click stones or use arrows and Space. Select Build with Enter. On a miss, replace one stone and try again. Escape closes the tray or opens the pause menu. Choose a pennant, then walk all the way across.
 
-The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Replay adventure resets the bridge and the mill after confirmation. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
+The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Replay adventure starts the whole adventure again after confirmation, with different numbers. There are three sets. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
 
 ## The high boardwalk
 
-From the finished mill, go on to the landing. The houses are too high to reach. Put the raft's four bundles of planks on two rails so that both are 10 long. Click a bundle or press its number to place it or take it back. Click a rail or press Tab to choose where the next bundle goes. A wrong pairing leaves one rail short and one long, and costs nothing. Then push the cart up to both houses.
+From the finished mill, go on to the landing. The houses are too high to reach. Put the raft's four bundles of planks on two rails so that both are 10 long. Click a bundle or press its number to place it or take it back. Click a rail or press Tab to choose where the next bundle goes. A wrong pairing leaves one rail short and one long, and costs nothing. Then work out how many of the ramp's 10 steps are missing, and how many of the walkway's 8 boards, and the cart rolls up to both houses.
 
 ## Two homes
 
-Finish either house first. Click a house or press Tab to switch. Work out how many supports are missing, take that many from the pile, or press the number, and set them. The house leans if there are too few. Raise the roof, then fetch the family and walk them in. Their window lights up and their workshop opens.
+Finish either house first. Click a house or press Tab to switch. Work out how many supports are missing, take that many from the pile, or press the number, and set them. The house leans if there are too few. Cover the roof with 6 or 10 shingles, find the ladder's missing rungs, then walk the family in. Their window lights up and their workshop opens.
 
 ## Design and production
 

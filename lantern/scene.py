@@ -4,11 +4,13 @@ from pathlib import Path
 import json
 import math
 import os
+import random
 from systems.crafting import compute
 from .kingdom import Court
 from .mill import Mill
 from .boardwalk import Boardwalk
 from .homes import Homes
+from .site import VARIANTS, whole
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets' / 'lantern'
@@ -47,6 +49,7 @@ class Scene:
         self.sound = sound or (lambda cue: None)
         self.muted = self.reduced = self.save_error = False
         self.now = 0
+        self.variant = 0
         self.reset()
         if path and path.exists():
             try:
@@ -75,6 +78,7 @@ class Scene:
         self.boardwalk = Boardwalk()
         self.homes = Homes()
         self.sites = {s.name: s for s in (self.mill, self.boardwalk, self.homes)}
+        self.use_numbers(self.variant)
         self.stage = 0
         self.cell = self.origin = (4, 10)
         self.facing = 0
@@ -98,6 +102,15 @@ class Scene:
         self.bug = (738, 368)
         self.history = deque()
         self.previous = 'field'
+
+    def use_numbers(self, variant):
+        self.variant = variant
+        for site in self.sites.values():
+            site.variant = variant
+
+    def new_numbers(self):
+        """Pick a different set of numbers for a new game."""
+        self.use_numbers((self.variant+random.randrange(1, VARIANTS)) % VARIANTS)
 
     def restore(self, data):
         groups = data['splits']
@@ -133,6 +146,9 @@ class Scene:
         if self.stage == 3 and data.get('choosing'):
             self.mode = 'flag'
         self.court.restore(data.get('kingdom', {}))
+        if not whole(data.get('variant', 0), VARIANTS):
+            raise ValueError
+        self.use_numbers(data.get('variant', 0))
         for name, site in self.sites.items():
             site.restore(data.get(name, {}))
         if self.crossed and data.get('site') in self.sites:
@@ -146,7 +162,7 @@ class Scene:
         data = dict(splits=self.splits, bag=self.bag, flag=self.flag, crossed=self.crossed,
                     kingdom=self.court.record(),
                     site=self.place if self.place in self.sites else '',
-                    misses=self.misses, pending_split=self.pending_split,
+                    variant=self.variant, misses=self.misses, pending_split=self.pending_split,
                     muted=self.muted, reduced=self.reduced,
                     choosing=self.stage == 3 and (self.mode in ('build', 'flag')
                              or self.mode == 'pause' and self.previous in ('build', 'flag')))

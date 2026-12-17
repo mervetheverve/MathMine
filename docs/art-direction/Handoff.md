@@ -1,5 +1,22 @@
 # MathMine · Visual production handoff
 
+## 17 December 2026 | 11 | More problems at every place
+
+**What changed.** Gabe asked for more math after playing World 1. Steps that were only a button press are now problems, so the route has 14 instead of 6. Entries 09 and 10 still apply, with these additions.
+
+| New problem | Drawn by | State to read |
+|---|---|---|
+| Tie the snapped towline, 7 gaps | `towline` in `mill_art.py` | `m.placed`, phases `snap` and `reseat` |
+| Pull the raft 9 spaces on a number line | `distance`, `raft` | phases `tow` and `drift` (floats back) |
+| Lay the missing ramp steps, 10 in all | `ramp` in `boardwalk_art.py` | `m.job`, `m.laid`, phase `tilt` |
+| Mend the walkway, 8 boards in all | `walkway` | same |
+| Shingle the roofs, 6 and 10 | `places`, `house` in `homes_art.py` | phases `slip` and `roof` |
+| Mend the ladders, 6 and 8 rungs | `ladder` | `m.laid`, phase `slip` |
+
+**Numbers change.** Each game uses one of three sets (`variant`). Never paint a fixed number of piles, planks or standing supports into the art. The piles, sums and labels come from `rack`, `pile_sum` and `pile_pointers` in `site_art.py`.
+
+**Keep placed parts different from the blink.** `COLORS` avoids the blinking gold, so the empty places stand out.
+
 ## 17 December 2026 | 10 | The boardwalk and homes work in simple shapes (F4 and F5)
 
 **What is playable.** The mill now leads to the high boardwalk, then to the two homes. On the boardwalk, the raft's bundles of 6, 7, 4 and 3 planks become two rails of ten, and the cart carries the roof kits and supports up. At the homes, the child picks either house, carries over the missing supports (2 + 3 and 3 + 4), raises the roof and walks the family in. The ferry is not built.

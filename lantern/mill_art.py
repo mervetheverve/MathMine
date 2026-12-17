@@ -5,10 +5,12 @@ Positions and timing come from mill.py. Nothing here changes the game.
 from math import sin, cos, pi, tau
 import pygame as pg
 from pygame.draw import line, lines, circle, polygon, ellipse
-from .art import INK, NAVY, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
-from .mill import (CHANNEL, HOTSPOTS, PADDLES, RADIUS, TOWLINE, WHEEL, WINCH, UNLASH, CRANK, DONE, RACKS, ACTIONS,
-                   GOALS, TIMES, TITLES, chip_rect, rack_rect, slot_point)
-from .site_art import FOAM, WATER, SHADES, actors, blink, chip, cross, frame, guide, river, sky, spotlight
+from .art import INK, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
+from .boardwalk import BUNDLES
+from .mill import (ACTIONS, CHANNEL, CRANK, DONE, GOALS, HOTSPOTS, KNOTS, LANDING, NEED, PADDLES,
+                   RADIUS, TIMES, TITLES, TOWLINE, UNLASH, WHEEL, WINCH, rope_point, slot_point)
+from .site_art import (COLORS, FOAM, SHADES, WATER, actors, blink, cross, extra, frame, guide, laid,
+                       pile_alert, pile_pointers, pile_sum, rack, river, sky, spotlight)
 
 SMALL, LARGE = (526, 268), (588, 268)
 PULLEY = (705, 440)
@@ -56,12 +58,11 @@ def channel(s, m, t):
     box(s, '#8f8ca6', (143, 120 if m.wet else 140, 14, 34), 2)
     line(s, BROWN, (150, 178), (150, 280), 4)
     box(s, GOLD, (142, 274, 16, 8), 3)
-    groups = (3, 2) if m.step > CHANNEL else m.groups
-    laid = [g for g, n in enumerate(groups) for _ in range(n)]
+    boards = laid(m) if m.step == CHANNEL else [1, 1, 1, 2, 2]
     for i in range(5):
         x = 160+46*i
         line(s, BROWN, (x+23, 180), (x+23, 284), 4)
-        if i >= len(laid):
+        if i >= len(boards):
             if blink(m, t):
                 box(s, GOLD, (x+2, 162, 42, 17), 3)
             for a in range(0, 44, 11):
@@ -70,18 +71,18 @@ def channel(s, m, t):
     if m.wet:
         # The front of the water runs along the channel to the first gap.
         p = min(1, m.age/500) if m.phase in ('spill', 'flow', 'start') else 1
-        end = 160+46*len(laid)
+        end = 160+46*len(boards)
         front = 92+(end-92)*p
         box(s, WATER, (92, 154, front-92, 11))
         for x in range(96, int(front)-12, 22):
             box(s, FOAM, (x+int(t*.08) % 12, 157, 8, 2))
         if p == 1:
             falling(s, end+2, 156, 300 if m.phase == 'spill' else 190, t)
-    for i, g in enumerate(laid):
+    for i, shade in enumerate(boards):
         x = 160+46*i
-        extra = i >= 5 and m.tested
-        trough(s, x, 152, 0 if extra else SHADES[g % 2])
-        if extra:  # these carried the water past the wheel
+        over = m.step == CHANNEL and extra(m, i)
+        trough(s, x, 152, 0 if over else shade)
+        if over:  # these carried the water past the wheel
             cross(s, x+23, 166)
     if m.step == CHANNEL:
         # The water has to land here.
@@ -125,12 +126,11 @@ def wheel(s, m, t):
         end = x+(RADIUS-10)*cos(a), y+(RADIUS-10)*sin(a)
         line(s, INK, WHEEL, end, 8)
         line(s, '#a86a3a', WHEEL, end, 4)
-    groups = (4, 4) if m.step > PADDLES else m.groups if m.step == PADDLES else ()
-    fitted = [g for g, n in enumerate(groups) for _ in range(n)]
+    fitted = [1]*4+[2]*4 if m.step > PADDLES else laid(m) if m.step == PADDLES else []
     for i in range(8):
         a = angle+i*tau/8
         if i < len(fitted):
-            paddle(s, a, SHADES[fitted[i] % 2])
+            paddle(s, a, fitted[i])
         else:
             at = x+RADIUS*cos(a), y+RADIUS*sin(a)
             flash = (int(m.age/180) % 2 if m.phase == 'loose' else
@@ -142,7 +142,7 @@ def wheel(s, m, t):
         px = slot_point(i)[0]
         box(s, INK, (px-11, 378, 22, 18), 3)
         box(s, GOLD if m.phase == 'loose' else '#f5ae51', (px-9, 380, 18, 14), 2)
-        if m.tested:
+        if extra(m, i):
             cross(s, px, 387, 6)
     circle(s, INK, WHEEL, 12)
     circle(s, GOLD, WHEEL, 8)
@@ -164,7 +164,7 @@ def winch(s, m):
     for i in range(3):
         a = m.drum+i*tau/3
         circle(s, LIGHT, (LARGE[0]+9*cos(a), LARGE[1]+9*sin(a)), 3)
-    tip = (668, 304) if m.phase == 'tow' else (636, 304)
+    tip = (668, 304) if m.phase in ('tow', 'drift') else (636, 304)
     line(s, INK, (652, 350), tip, 9)
     line(s, '#8f8ca6', (652, 350), tip, 4)
     circle(s, INK, tip, 9)
@@ -179,24 +179,75 @@ def rope(s, points, sag):
         lines(s, '#f9b846', False, curve, 3)
 
 
-def towline(s, m):
+def towline(s, m, t):
     x, y = m.raft
     ring = x+58, y-6
     line(s, INK, (PULLEY[0], 470), PULLEY, 10)
-    if m.step <= TOWLINE or m.phase == 'reseat' and m.age < 250:
-        rope(s, [(560, 398), PULLEY, ring], 12)
-        for r in (16, 10):
-            circle(s, INK, (556, 398), r+1, 5)
-            circle(s, '#f9b846', (556, 398), r, 3)
+    if m.step <= TOWLINE:
+        rope(s, [PULLEY, ring], 12)
+        pieces = laid(m) if m.step == TOWLINE else []
+        (a, b), (c, d) = KNOTS
+        dx, dy = (c-a)/NEED[TOWLINE], (d-b)/NEED[TOWLINE]
+        for i in range(max(NEED[TOWLINE], len(pieces))):
+            px, py = rope_point(i)
+            if i >= NEED[TOWLINE]:  # no gap left for these
+                ends = (px-10, py), (px+10, py)
+            else:
+                ends = (px-dx*.42, py-dy*.42), (px+dx*.42, py+dy*.42)
+            if i < len(pieces):
+                line(s, INK, *ends, 12)
+                line(s, COLORS[pieces[i]], *ends, 7)
+            else:
+                line(s, GOLD if m.step == TOWLINE and blink(m, t) else IVORY, *ends,
+                     12 if m.step == TOWLINE and blink(m, t) else 2)
+            if m.step == TOWLINE and extra(m, i):
+                cross(s, px, py, 6)
     else:
-        rope(s, [(LARGE[0]+18, LARGE[1]+8), PULLEY, ring], 0 if m.phase == 'tow' else 10)
+        rope(s, [(LARGE[0]+18, LARGE[1]+8), PULLEY, ring], 0 if m.phase in ('tow', 'drift') else 10)
     circle(s, INK, PULLEY, 10)
     circle(s, '#8f8ca6', PULLEY, 6)
 
 
+def distance(s, m, t):
+    """The bank is a number line: one space for each pull of the winch."""
+    if m.step != WINCH or not m.choosing:
+        return
+    x, size = LANDING
+    pulls = laid(m)
+    end = x+size*NEED[WINCH]
+    line(s, INK, (end, 440), (end, 396), 6)
+    polygon(s, INK, [(end, 392), (end+32, 403), (end, 416)])
+    polygon(s, GOLD, [(end+3, 397), (end+25, 403), (end+3, 411)])
+    for i in range(max(NEED[WINCH], min(12, len(pulls)))):
+        r = pg.Rect(x+size*i+2, 429, size-4, 14)
+        box(s, INK, r.inflate(4, 4), 4)
+        if i < len(pulls):
+            box(s, COLORS[pulls[i]], r, 3)
+            if extra(m, i):
+                cross(s, *r.center, 6)
+        else:
+            box(s, GOLD if blink(m, t) else '#c9b58a', r, 3)
+
+
+def part(m):
+    """Draws one part in a pile."""
+    def icon(s, x, y, i):
+        if m.step == CHANNEL:
+            timber(s, x, y+1, 14, 18, i % 2)
+        elif m.step == PADDLES:
+            box(s, INK, (x+1, y, 12, 20), 3)
+            box(s, '#f5ae51', (x+3, y+2, 8, 16), 2)
+        elif m.step == TOWLINE:
+            line(s, INK, (x+3, y+17), (x+10, y+3), 8)
+            line(s, '#f9b846', (x+3, y+17), (x+10, y+3), 4)
+        else:
+            polygon(s, GOLD, [(x+2, y+2), (x+12, y+10), (x+2, y+18)])
+    return icon
+
+
 def raft(s, m, t):
     x, y = round(m.raft[0]), m.raft[1]
-    if m.phase == 'tow':
+    if m.phase in ('tow', 'drift'):
         for i in range(5):
             box(s, FOAM, (x-78-i*15, y+18+(i % 2)*8, 12, 3), 1)
     y += round(2*sin(t/190))
@@ -204,7 +255,7 @@ def raft(s, m, t):
     for i in range(6):
         timber(s, x-62+i*21, y-6, 19, 34, i % 2)
     # Twenty planks in four bundles, seven supports, two roofs, two family bundles.
-    for j, n in enumerate((6, 4, 7, 3)):
+    for j, n in enumerate(BUNDLES[m.variant]):
         for i in range(n):
             box(s, '#ffcd70' if j % 2 else '#e99543', (x-58+j*18, y-12-i*4, 15, 3))
     for i in range(7):
@@ -261,28 +312,6 @@ def millwright(s, t):
     line(s, '#c9c6da', (x-17, y-26-up), (x-26, y-44-up), 3)
 
 
-def rack(s, m):
-    if not m.need or m.phase not in ('roam', 'spill', 'loose'):
-        return
-    for i, n in enumerate(RACKS[m.step]):
-        r = rack_rect(m.step, i)
-        used = i in m.placed
-        if used:
-            box(s, '#4f8038', r, 6)
-            box(s, IVORY, r, 6, 2)
-        else:
-            box(s, INK, r.move(0, 3), 6)
-            box(s, NAVY, r, 6)
-            for j in range(n):
-                x = r.x+5+j*15
-                if m.step == CHANNEL:
-                    timber(s, x, r.y+22, 14, 18, j % 2)
-                else:
-                    box(s, INK, (x+1, r.y+21, 12, 20), 3)
-                    box(s, '#f5ae51', (x+3, r.y+23, 8, 16), 2)
-        text(s, n, r.centerx, r.y+11, 17, IVORY if used else GOLD)
-
-
 def draw(s, g, painter):
     m = g.mill
     t = 0 if g.reduced else m.now
@@ -292,9 +321,10 @@ def draw(s, g, painter):
     winch(s, m)
     wheel(s, m, t)
     channel(s, m, t)
-    rack(s, m)
+    rack(s, m, part(m))
     raft(s, m, t)
-    towline(s, m)
+    towline(s, m, t)
+    distance(s, m, t)
     millwright(s, t)
     actors(s, g, m, painter, t, m.phase in ('reseat', 'seat', 'unlash'))
     if m.phase in ('seat', 'reseat', 'unlash') and not g.reduced:
@@ -312,66 +342,39 @@ def status(m):
         return 'The wheel winds in the rope!'
     if m.phase == 'lathe':
         return 'The millwright makes a crank.'
-    if m.need and m.tested:
-        return ('Add or swap a pile.' if m.total < m.need else
-                'Click a number to take it back.')
-    if m.placed:
-        return f'Fill all {m.need}, then press the button.'
     return GOALS[m.step]
+
+
+pointers = pile_pointers
 
 
 def alert(m):
     """Why the wheel is still not turning."""
     if m.phase == 'flow' and m.age >= 1200:
         return "The wheel can't turn yet. It has no paddles!"
-    if not m.need or not m.tested:
-        return ''
-    gap = m.total-m.need
-    n, many = abs(gap), 's' if abs(gap) > 1 else ''
-    if m.step == CHANNEL:
-        return f"{n} board{many} too {'long' if gap > 0 else 'short'}! Water misses the wheel."
-    return f'{n} paddle{many} too many!' if gap > 0 else f'{n} slot{many} still empty!'
-
-
-def pointers(m):
-    """What to click next and the words beside it. Empty when only the button is left."""
-    if m.phase != 'roam' or not m.need or m.placed and not m.tested and not m.nudged:
-        return [], ''
-    long = m.tested and m.total > m.need
-    rects = [rack_rect(m.step, i) for i in range(len(RACKS[m.step]))
-             if (i in m.placed) == long]
-    if long:
-        return rects, 'Click one to take it back'
-    if m.tested and rects:
-        return rects, 'Add one of these'
-    return rects, 'Click the boards' if m.step == CHANNEL else 'Click the paddles'
+    gap = m.total-m.job.need if m.choosing and m.tested else 0
+    many = 's' if abs(gap) > 1 else ''
+    if gap and m.step == CHANNEL:
+        return (f"{abs(gap)} board{many} too {'long' if gap > 0 else 'short'}! "
+                'Water misses the wheel.')
+    if gap and m.step == WINCH:
+        return (f"{abs(gap)} pull{many} too {'many! It floats past.' if gap > 0 else 'few! It drifts back.'}")
+    return pile_alert(m)
 
 
 def mill_overlay(s, g, button):
     m = g.mill
-    frame(s, g, m, button, 'Bridge', TITLES[m.step], ACTIONS[m.step],
-          not m.need or bool(m.placed) and not m.tested, alert(m), not m.need)
     t = 0 if g.reduced else m.now
-    if not m.need and m.step < DONE:  # where this job happens
-        spot = {TOWLINE: pg.Rect(LARGE[0]-46, LARGE[1]-46, 92, 92),
-                CRANK: pg.Rect(706, 250, 70, 80)}.get(m.step, HOTSPOTS[m.step])
+    frame(s, g, m, button, 'Bridge', TITLES[m.step], ACTIONS[m.step],
+          not m.job or bool(m.placed) and not m.tested, alert(m), not m.job)
+    if m.step == DONE and m.phase == 'roam':
+        panel(s, (672, 12, 66, 44))
+        crank(s, 704, 40)
+    if not pile_sum(s, m, GOALS[m.step]):
+        text(s, status(m), 278, 566, 18)
+    if not m.job and m.step < DONE:  # where this job happens
+        spot = pg.Rect(706, 250, 70, 80) if m.step == CRANK else HOTSPOTS[m.step]
         spotlight(s, spot, blink(m, t))
     rects, words = pointers(m)
     if rects:
         guide(s, t, rects, words, (20, 246))
-    if m.step == DONE and m.phase == 'roam':
-        panel(s, (672, 12, 66, 44))
-        crank(s, 704, 40)
-    if m.groups and m.phase in ('roam', 'spill', 'loose'):
-        # The total appears only after a test, so adding stays the child's job.
-        text(s, status(m), 150, 566, 15)
-        for i, n in enumerate(m.groups):
-            r = chip_rect(i)
-            chip(s, r, n)
-            last = i == len(m.groups)-1
-            if not last:
-                text(s, '+', r.right+8, 565, 20, GOLD)
-            elif m.tested:
-                text(s, f'= {m.total}', r.right+24, 565, 20, GOLD)
-    else:
-        text(s, status(m), 278, 566, 18)

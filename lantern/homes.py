@@ -1,21 +1,33 @@
 """F5: finish two homes in either order and walk each family in.
 
 State and clock only. The child looks at a house, decides how many supports it
-is missing and carries that many over. Seven supports are exactly enough.
+is missing and carries that many over. Seven supports are exactly enough. Then
+each roof takes shingles and each ladder takes the rungs it lost.
 """
 import pygame as pg
-from .site import Site, whole
+from .piles import Job, Piles
+from .site import whole
 
 PIP, ROPE = range(2)
 SUPPORTS, ROOF, FAMILY, HOME = range(4)  # what a house needs next
-STANDING, FULL = (2, 3), (5, 7)
+FULL = 5, 7
+STANDING = (2, 3), (1, 4), (3, 2)  # one row for each set of numbers, 5 in all
 STOCK = 7
+# Pip's house, then the treehouse. Each has one job for each set of numbers.
+ROOFS = ((Job(6, (4, 3, 2, 5), 'shingle'), Job(6, (5, 2, 3, 1), 'shingle'),
+          Job(6, (3, 5, 2, 3), 'shingle')),
+         (Job(10, (6, 3, 4, 2), 'shingle'), Job(10, (7, 2, 3, 4), 'shingle'),
+          Job(10, (8, 3, 2, 4), 'shingle')))
+LADDERS = ((Job(6, (3, 2, 1, 2), 'rung', 2), Job(6, (2, 4, 1, 2), 'rung', 3),
+            Job(6, (3, 4, 2, 2), 'rung', 1)),
+           (Job(8, (4, 2, 3, 1), 'rung', 3), Job(8, (2, 1, 4, 2), 'rung', 5),
+            Job(8, (5, 4, 3, 2), 'rung', 2)))
 CENTERS, HALF = (310, 600), (80, 96)
 DECK, FLOOR = 424, 290
 SPOTS = ((196, DECK), (472, DECK))
 WAITING = (58, 122)  # where each family stands until its house is ready
 ACTIONS = ('Set the supports', 'Raise the roof', 'Bring them home', '')
-TIMES = dict(lean=1600, prop=900, roof=900, home=2200)
+TIMES = dict(slip=1300, lean=1600, prop=900, roof=900, home=2200)
 
 CHIP = pg.Rect(424, 551, 44, 30)  # the number being carried, in the bottom bar
 
@@ -28,13 +40,42 @@ def house_rect(h):
     return pg.Rect(CENTERS[h]-HALF[h], 120, 2*HALF[h], 280)
 
 
-class Homes(Site):
+def extra_rect(h, i):
+    """Parts with nowhere to go lie beside the house."""
+    return pg.Rect(CENTERS[h]+HALF[h]+12+(i % 6)*15, 330+(i//6)*20, 14, 18)
+
+
+def shingle_rect(h, i):
+    """Shingles fill the roof in rows from the bottom, each row one shorter."""
+    rows = 3+h
+    if i >= ROOFS[h][0].need:
+        return extra_rect(h, i-ROOFS[h][0].need)
+    row = 0
+    while i >= rows-row:
+        i -= rows-row
+        row += 1
+    w, tall = (2*HALF[h]+16)/rows, 66/rows
+    return pg.Rect(round(CENTERS[h]+w*(i-(rows-row)/2))+1, round(200-tall*(row+1)),
+                   round(w)-2, round(tall)-1)
+
+
+def rung_rect(h, i):
+    """Rungs count up from the deck."""
+    need = LADDERS[h][0].need
+    if i >= need:
+        return extra_rect(h, i-need)
+    return pg.Rect(CENTERS[h]-19, round(394-(i+1)*88/need), 38, 8)
+
+
+class Homes(Piles):
     name = 'homes'
     back = 'boardwalk'
     last = 6
     start = (186, DECK)
     times = TIMES
     proud = ('roof', 'home')
+    rack_at = 212, 462
+    misses = ('slip',)
 
     def __init__(self):
         super().__init__()
@@ -42,12 +83,28 @@ class Homes(Site):
         self.target = PIP
         self.carry = 0
         self.tries = [0, 0]
-        self.last_try = None
+        self.last_carry = None
+        self.laid = [False, False]  # ladders that are mended
         self.leading = False
         self.families = list(WAITING)
 
     def record(self):
-        return dict(stages=self.stages, target=self.target, tries=self.tries)
+        return dict(stages=self.stages, target=self.target, tries=self.tries,
+                    placed=self.placed, laid=self.laid)
+
+    @property
+    def job(self):
+        if self.stage == ROOF:
+            return ROOFS[self.target][self.variant]
+        if self.stage == FAMILY and not self.laid[self.target]:
+            return LADDERS[self.target][self.variant]
+
+    def missed(self):
+        self.tries[self.target] += 1
+
+    @property
+    def standing(self):
+        return STANDING[self.variant]
 
     def restore(self, data):
         if not isinstance(data, dict):
@@ -61,13 +118,19 @@ class Homes(Site):
             raise ValueError
         self.stages, self.tries = stages.copy(), tries.copy()
         self.target = data.get('target', 0)
+        laid = data.get('laid', [False, False])
+        if not isinstance(laid, list) or len(laid) != 2 or not all(type(v) is bool for v in laid):
+            raise ValueError
+        self.laid = laid.copy()
         self.step = sum(stages)
+        self.restore_piles(data)
         self.move_on()
 
     def move_on(self):
         """Once a family is in, turn to the house that still needs work."""
         if self.stage == HOME and self.stages[1-self.target] < HOME:
             self.target = 1-self.target
+            self.clear()
 
     @property
     def stage(self):
@@ -75,16 +138,16 @@ class Homes(Site):
 
     @property
     def missing(self):
-        return FULL[self.target]-STANDING[self.target]
+        return FULL[self.target]-self.standing[self.target]
 
     @property
     def stock(self):
         """Supports still on the deck, including those being carried."""
-        return STOCK-sum(FULL[h]-STANDING[h] for h in (PIP, ROPE) if self.stages[h] > SUPPORTS)
+        return STOCK-sum(FULL[h]-self.standing[h] for h in (PIP, ROPE) if self.stages[h] > SUPPORTS)
 
     @property
-    def tested(self):
-        return self.carry > 0 and self.last_try == (self.target, self.carry)
+    def carry_tested(self):
+        return self.carry > 0 and self.last_carry == (self.target, self.carry)
 
     @property
     def spot(self):
@@ -97,7 +160,7 @@ class Homes(Site):
                 HOME: (x, 240)}[self.stage]
 
     def enter(self, g):
-        self.carry, self.leading, self.last_try = 0, False, None
+        self.carry, self.leading, self.last_carry = 0, False, None
         self.families = list(WAITING)
         super().enter(g)
 
@@ -105,6 +168,7 @@ class Homes(Site):
         """Either house may come first. Changing your mind is free."""
         if self.phase == 'roam' and h != self.target and self.stages[h] < HOME:
             self.target, self.carry = h, 0
+            self.clear()
             self.leading, self.destination, self.working = False, None, False
             self.families = list(WAITING)
             g.cue('select')
@@ -117,7 +181,7 @@ class Homes(Site):
 
     def visit(self):
         super().visit()
-        if self.phase == 'roam' and self.step < self.last and self.stage == FAMILY:
+        if self.phase == 'roam' and self.step < self.last and self.stage == FAMILY and not self.job:
             self.leading = False
             self.destination = self.families[self.target]+46, DECK
 
@@ -133,17 +197,25 @@ class Homes(Site):
             if not self.carry:
                 self.ask_for_hint()
             elif self.carry == self.missing:
-                self.carry, self.last_try = 0, None
+                self.carry, self.last_carry = 0, None
                 self.finish(g, 'prop', 'wood')
             else:
-                if not self.tested:
-                    self.tries[self.target] += 1
-                    self.last_try = self.target, self.carry
+                if not self.carry_tested:
+                    self.missed()
+                    self.last_carry = self.target, self.carry
                 self.begin('lean')
                 g.cue('miss')
                 g.save()
-        elif self.stage == ROOF:
-            self.finish(g, 'roof', 'wood')
+        elif self.job:
+            if self.fits(g, 'slip'):
+                self.clear()
+                if self.stage == ROOF:
+                    self.finish(g, 'roof', 'wood')
+                else:
+                    self.laid[self.target] = True
+                    g.cue('wood')
+                    g.save()
+                    self.visit()  # straight on to fetch the family
         elif not self.leading:
             self.leading = self.working = True
             self.destination = self.spot
@@ -154,12 +226,22 @@ class Homes(Site):
     def choose_key(self, g, k):
         if k == pg.K_TAB:
             self.select(g, 1-self.target)
+        elif self.job:
+            super().choose_key(g, k)
         elif k == pg.K_BACKSPACE:
             self.take(g, self.carry-1)
         elif pg.K_0 <= k <= pg.K_9:
             self.take(g, k-pg.K_0)
 
+    def place_at(self, p):
+        rect = shingle_rect if self.stage == ROOF else rung_rect
+        for i in range(max(self.job.need, self.total)):
+            if rect(self.target, i).inflate(2, 4).collidepoint(p):
+                return i
+
     def choose_click(self, g, p):
+        if super().choose_click(g, p):
+            return True
         if self.step < self.last and self.stage == SUPPORTS:
             if self.carry and CHIP.inflate(8, 10).collidepoint(p):
                 self.take(g, 0)
@@ -170,7 +252,9 @@ class Homes(Site):
                     return True
         for h in (PIP, ROPE):
             if house_rect(h).collidepoint(p) and self.stages[h] < HOME:
-                if h == self.target:
+                if h == self.target and self.job:
+                    self.nudge()
+                elif h == self.target:
                     self.visit()
                 else:
                     self.select(g, h)

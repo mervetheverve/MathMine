@@ -11,7 +11,9 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
 import pygame as pg
 
 from lantern.mill import (ACTIONS, CHANNEL, DONE, NEED, PADDLES, RACKS, TOWLINE, UNLASH,
-                          WINCH, chip_rect, rack_rect, slot_point)
+                          WINCH, slot_point)
+from lantern.piles import chip_rect
+from solve import answers, solve
 from lantern.mill_art import alert, pointers
 from lantern.site_art import ALERT
 from lantern.site import ACTION, HINT_AFTER, RETURN, SITE_PAUSE
@@ -70,49 +72,46 @@ class MillTests(unittest.TestCase):
         self.act()
         for step in range(TOWLINE, DONE):
             self.assertEqual(self.m.step, step)
+            solve(self.g)
             self.act()
-        self.assertEqual((self.m.step, self.m.tries), (DONE, [0, 0]))
+        self.assertEqual((self.m.step, self.m.tries), (DONE, [0]*4))
         self.act()
         self.assertEqual(self.g.mode, 'boardwalk')
 
     def test_whole_job_by_mouse(self):
-        for step in (CHANNEL, PADDLES):
-            pair = next(p for p in combinations(range(len(RACKS[step])), 2)
-                        if sum(RACKS[step][i] for i in p) == NEED[step])
-            for i in pair:
-                click(self.g, rack_rect(step, i).center)
-            click(self.g, ACTION.center)
-            self.tick(9000)
         while self.m.step < DONE:
             before = self.m.step
+            if self.m.job:
+                for i in answers(self.m.job)[0]:
+                    click(self.g, self.m.rack_rect(i).center)
             click(self.g, ACTION.center)
             self.tick(9000)
             self.assertEqual(self.m.step, before+1)
 
     def test_every_set_that_fits_works(self):
-        for step in (CHANNEL, PADDLES):
+        for step in NEED:
             for size in range(1, 5):
-                for piles in combinations(range(len(RACKS[step])), size):
+                for piles in combinations(range(4), size):
                     with self.subTest(step=step, piles=piles):
                         self.jump(step)
                         for i in piles:
                             self.m.toggle(self.g, i)
                         self.m.work(self.g)
-                        fits = sum(RACKS[step][i] for i in piles) == NEED[step]
+                        fits = sum(RACKS[step][0][i] for i in piles) == NEED[step]
                         self.assertEqual(self.m.step, step+int(fits))
 
     def test_a_miss_costs_nothing_and_counts_once(self):
         self.put(3, 1)
         for _ in range(2):
             self.act()
-        self.assertEqual((self.m.step, self.m.groups, self.m.tries), (CHANNEL, [3, 1], [1, 0]))
+        self.assertEqual((self.m.step, self.m.groups, self.m.tries), (CHANNEL, [3, 1], [1, 0, 0, 0]))
         self.assertTrue(self.m.tested)
         keydown(self.g, pg.K_BACKSPACE)
         self.assertEqual(self.m.groups, [3])
         self.assertFalse(self.m.tested)
         self.put(2)
         self.act()
-        self.assertEqual((self.m.step, self.m.tries), (PADDLES, [1, 0]))
+        self.assertEqual((self.m.step, self.m.tries), (PADDLES, [1, 0, 0, 0]))
 
     def test_a_wrong_try_says_so_in_big_letters(self):
         """Gabe opened the sluice on 4 + 3 and could not tell why nothing turned."""
@@ -131,10 +130,10 @@ class MillTests(unittest.TestCase):
 
     def test_every_alert_fits(self):
         from lantern.art import font
-        for step in (CHANNEL, PADDLES):
+        for step in NEED:
             for size in range(1, 5):
-                for piles in combinations(range(len(RACKS[step])), size):
-                    if sum(RACKS[step][i] for i in piles) == NEED[step]:
+                for piles in combinations(range(4), size):
+                    if sum(RACKS[step][0][i] for i in piles) == NEED[step]:
                         continue
                     self.jump(step)
                     for i in piles:
@@ -160,7 +159,7 @@ class MillTests(unittest.TestCase):
         self.put(4, 3)
         self.assertEqual(pointers(self.m), ([], ''))  # the child decides when it is enough
         self.act()
-        self.assertEqual(pointers(self.m)[0], [rack_rect(CHANNEL, 1), rack_rect(CHANNEL, 2)])
+        self.assertEqual(pointers(self.m)[0], [self.m.rack_rect(1), self.m.rack_rect(2)])
 
     def test_parts_can_be_taken_back(self):
         self.jump(PADDLES)
@@ -177,7 +176,7 @@ class MillTests(unittest.TestCase):
 
     def test_numbers_and_placed_parts_can_be_clicked_away(self):
         """Gabe clicked the numbers in the bottom bar and nothing happened."""
-        for step, size in ((CHANNEL, 4), (PADDLES, 4)):
+        for step, size in [(step, 4) for step in NEED]:
             for gone in range(size):
                 self.jump(step)
                 for i in range(size):
@@ -196,14 +195,14 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.groups, [5])
         self.assertEqual(len(pointers(self.m)[0]), 3)
         self.tick(4000)
-        self.assertEqual(self.m.tries, [0, 0])  # and is never a test
+        self.assertEqual(self.m.tries, [0]*4)  # and is never a test
 
     def test_bottom_bar_never_runs_into_the_button(self):
-        self.assertLess(chip_rect(3).right+46, ACTION.x)
+        self.assertLess(chip_rect(3, 1).right+44, ACTION.x)
 
     def test_nothing_chosen_shows_the_gap_without_a_miss(self):
         self.act()
-        self.assertEqual((self.m.step, self.m.tries, self.m.phase), (CHANNEL, [0, 0], 'roam'))
+        self.assertEqual((self.m.step, self.m.tries, self.m.phase), (CHANNEL, [0]*4, 'roam'))
         self.assertTrue(self.m.hinting)
 
     def test_beetle_hints_after_waiting_and_stops_on_input(self):
@@ -221,8 +220,7 @@ class MillTests(unittest.TestCase):
         self.assertEqual((resumed.mode, resumed.mill.groups), ('mill', [3]))
         self.put(2)
         for step in range(DONE):
-            if step == PADDLES:
-                self.put(5, 3)
+            solve(self.g)
             keydown(self.g, pg.K_SPACE)
             while self.m.phase == 'roam':
                 self.g.update(20)
@@ -235,7 +233,7 @@ class MillTests(unittest.TestCase):
     def test_bad_or_older_save(self):
         self.assertEqual(Scene().mill.step, CHANNEL)
         for mill in ([], dict(step=99), dict(step=True), dict(placed=[7]), dict(placed=[1, 1]),
-                     dict(step=TOWLINE, placed=[0]), dict(tries=[1])):
+                     dict(step=UNLASH, placed=[0]), dict(tries=[1])):
             with self.subTest(mill=mill):
                 text = json.dumps(dict(CROSSED, mill=mill))
                 self.path.write_text(text, encoding='utf-8')
@@ -252,6 +250,7 @@ class MillTests(unittest.TestCase):
             self.g.update(20, 1)
         self.assertLessEqual(self.m.pos[1], 428)
         self.jump(WINCH)
+        self.put(6, 3)
         keydown(self.g, pg.K_SPACE)
         self.tick(3500)
         self.assertEqual(self.m.phase, 'tow')
@@ -280,6 +279,7 @@ class MillTests(unittest.TestCase):
         activate(self.g, 0)
         self.assertEqual(self.g.mode, 'mill')
         self.assertTrue(self.g.reduced)
+        self.put(6, 3)
         self.act()
         self.assertEqual((self.m.step, self.m.phase), (UNLASH, 'roam'))
         click(self.g, RETURN.center)
@@ -289,6 +289,23 @@ class MillTests(unittest.TestCase):
         from lantern.art import font
         for label in ACTIONS:
             self.assertLess(font(24).size(label)[0], ACTION.w-16, label)
+
+
+    def test_pulling_too_far_floats_past_and_back(self):
+        self.jump(WINCH)
+        self.put(6, 4)
+        keydown(self.g, pg.K_SPACE)
+        while self.m.phase != 'drift':
+            self.g.update(20)
+        self.tick(1500)
+        self.assertGreater(self.m.raft[0], 600)
+        self.draw()
+        self.tick(2000)
+        self.assertEqual((self.m.raft[0], self.m.step), (150, WINCH))
+
+    def test_older_save_with_two_counts(self):
+        self.g.restore(dict(CROSSED, site='mill', mill=dict(step=WINCH, placed=[], tries=[2, 4])))
+        self.assertEqual(self.m.tries, [2, 4, 0, 0])
 
 
 if __name__ == '__main__':

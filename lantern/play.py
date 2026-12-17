@@ -1,11 +1,13 @@
 """Input, interface and application loop for the Lantern Crossing."""
 import math
+import random
 import pygame as pg
 from pygame.draw import line, circle
 from systems.sounds import SoundManager, _make_wav, _tone, _sweep
 from .art import (Painter, box, panel, stone, text, timber, INK, IVORY, NAVY,
                   GOLD, CYAN, BROWN, LIGHT)
 from .scene import Scene, ROOT, PARTS, TARGETS, near, feet
+from .site import VARIANTS
 from .court_art import court_overlay
 from .mill_art import mill_overlay
 from .boardwalk_art import boardwalk_overlay
@@ -236,6 +238,7 @@ def activate(g, i):
     elif g.mode == 'confirm':
         if i:
             g.reset()
+            g.new_numbers()
             g.save()
         else:
             g.enter('pause')
@@ -368,6 +371,8 @@ def run(save_path=None, *, kingdom_demo=False):
     painter = Painter()
     sound = audio()
     game = Scene.preview(sound.play) if kingdom_demo else Scene(save_path or ROOT/'saves'/'lantern.json',sound.play)
+    if game.path and not game.path.exists():
+        game.use_numbers(random.randrange(VARIANTS))  # a new player
     clock = pg.time.Clock()
     while True:
         dt = min(80,clock.tick(60))
