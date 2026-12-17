@@ -6,11 +6,10 @@ from math import sin, cos, pi, tau
 import pygame as pg
 from pygame.draw import line, lines, circle, polygon, ellipse
 from .art import INK, NAVY, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
-from .mill import (CHANNEL, PADDLES, TOWLINE, WINCH, UNLASH, CRANK, DONE, RACKS, ACTIONS,
-                   GOALS, TIMES, rack_rect)
-from .site_art import FOAM, WATER, SHADES, actors, frame, river, sky
+from .mill import (CHANNEL, HOTSPOTS, PADDLES, RADIUS, TOWLINE, WHEEL, WINCH, UNLASH, CRANK, DONE, RACKS, ACTIONS,
+                   GOALS, TIMES, TITLES, chip_rect, rack_rect, slot_point)
+from .site_art import FOAM, WATER, SHADES, actors, blink, chip, cross, frame, guide, river, sky, spotlight
 
-WHEEL, RADIUS = (405, 268), 84
 SMALL, LARGE = (526, 268), (588, 268)
 PULLEY = (705, 440)
 
@@ -63,6 +62,8 @@ def channel(s, m, t):
         x = 160+46*i
         line(s, BROWN, (x+23, 180), (x+23, 284), 4)
         if i >= len(laid):
+            if blink(m, t):
+                box(s, GOLD, (x+2, 162, 42, 17), 3)
             for a in range(0, 44, 11):
                 box(s, IVORY, (x+a+2, 162, 6, 3))
                 box(s, IVORY, (x+a+2, 176, 6, 3))
@@ -81,10 +82,7 @@ def channel(s, m, t):
         extra = i >= 5 and m.tested
         trough(s, x, 152, 0 if extra else SHADES[g % 2])
         if extra:  # these carried the water past the wheel
-            for dx in (-9, 9):
-                line(s, INK, (x+23-dx, 157), (x+23+dx, 175), 8)
-            for dx in (-9, 9):
-                line(s, '#fa7358', (x+23-dx, 157), (x+23+dx, 175), 4)
+            cross(s, x+23, 166)
     if m.step == CHANNEL:
         # The water has to land here.
         y = 122+round(3*sin(t/300))
@@ -113,7 +111,7 @@ def gear(s, center, r, teeth, angle, color):
         line(s, INK, center, (x+(r-6)*cos(a), y+(r-6)*sin(a)), 3)
 
 
-def wheel(s, m):
+def wheel(s, m, t):
     x, y = WHEEL
     for dx in (-46, 46):
         line(s, INK, WHEEL, (x+dx, 372), 14)
@@ -135,13 +133,17 @@ def wheel(s, m):
             paddle(s, a, SHADES[fitted[i] % 2])
         else:
             at = x+RADIUS*cos(a), y+RADIUS*sin(a)
-            flash = m.phase == 'loose' and int(m.age/180) % 2
-            circle(s, GOLD if flash else INK, at, 10)
-            circle(s, IVORY, at, 8, 2)
+            flash = (int(m.age/180) % 2 if m.phase == 'loose' else
+                     m.step == PADDLES and blink(m, t))
+            circle(s, INK, at, 14 if flash else 10)
+            circle(s, GOLD if flash else INK, at, 12 if flash else 8)
+            circle(s, IVORY, at, 12 if flash else 8, 2)
     for i in range(8, len(fitted)):  # paddles with no slot lie in front
-        px = 350+(i-8)*26
+        px = slot_point(i)[0]
         box(s, INK, (px-11, 378, 22, 18), 3)
         box(s, GOLD if m.phase == 'loose' else '#f5ae51', (px-9, 380, 18, 14), 2)
+        if m.tested:
+            cross(s, px, 387, 6)
     circle(s, INK, WHEEL, 12)
     circle(s, GOLD, WHEEL, 8)
 
@@ -288,7 +290,7 @@ def draw(s, g, painter):
     falls(s, t)
     shed(s, m, t)
     winch(s, m)
-    wheel(s, m)
+    wheel(s, m, t)
     channel(s, m, t)
     rack(s, m)
     raft(s, m, t)
@@ -312,7 +314,9 @@ def status(m):
         return 'The millwright makes a crank.'
     if m.need and m.tested:
         return ('Add or swap a pile.' if m.total < m.need else
-                'Click a green pile to take it back.')
+                'Click a number to take it back.')
+    if m.placed:
+        return f'Fill all {m.need}, then press the button.'
     return GOALS[m.step]
 
 
@@ -329,18 +333,45 @@ def alert(m):
     return f'{n} paddle{many} too many!' if gap > 0 else f'{n} slot{many} still empty!'
 
 
+def pointers(m):
+    """What to click next and the words beside it. Empty when only the button is left."""
+    if m.phase != 'roam' or not m.need or m.placed and not m.tested and not m.nudged:
+        return [], ''
+    long = m.tested and m.total > m.need
+    rects = [rack_rect(m.step, i) for i in range(len(RACKS[m.step]))
+             if (i in m.placed) == long]
+    if long:
+        return rects, 'Click one to take it back'
+    if m.tested and rects:
+        return rects, 'Add one of these'
+    return rects, 'Click the boards' if m.step == CHANNEL else 'Click the paddles'
+
+
 def mill_overlay(s, g, button):
     m = g.mill
-    title = 'Make the wheel turn' if m.step < WINCH else 'Bring the boards ashore'
-    frame(s, g, m, button, 'Bridge', title, ACTIONS[m.step],
-          not m.need or bool(m.placed) and not m.tested, alert(m))
+    frame(s, g, m, button, 'Bridge', TITLES[m.step], ACTIONS[m.step],
+          not m.need or bool(m.placed) and not m.tested, alert(m), not m.need)
+    t = 0 if g.reduced else m.now
+    if not m.need and m.step < DONE:  # where this job happens
+        spot = {TOWLINE: pg.Rect(LARGE[0]-46, LARGE[1]-46, 92, 92),
+                CRANK: pg.Rect(706, 250, 70, 80)}.get(m.step, HOTSPOTS[m.step])
+        spotlight(s, spot, blink(m, t))
+    rects, words = pointers(m)
+    if rects:
+        guide(s, t, rects, words, (20, 246))
     if m.step == DONE and m.phase == 'roam':
         panel(s, (672, 12, 66, 44))
         crank(s, 704, 40)
     if m.groups and m.phase in ('roam', 'spill', 'loose'):
         # The total appears only after a test, so adding stays the child's job.
-        total = f'  =  {m.total}' if m.tested else ''
-        text(s, status(m), 190, 566, 15)
-        text(s, '  +  '.join(map(str, m.groups))+total, 464, 566, 22, GOLD)
+        text(s, status(m), 150, 566, 15)
+        for i, n in enumerate(m.groups):
+            r = chip_rect(i)
+            chip(s, r, n)
+            last = i == len(m.groups)-1
+            if not last:
+                text(s, '+', r.right+8, 565, 20, GOLD)
+            elif m.tested:
+                text(s, f'= {m.total}', r.right+24, 565, 20, GOLD)
     else:
         text(s, status(m), 278, 566, 18)

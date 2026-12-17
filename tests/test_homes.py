@@ -177,6 +177,13 @@ class HomesTests(unittest.TestCase):
         for label in (*ACTIONS, 'To the ramp'):
             self.assertLess(font(24).size(label)[0], ACTION.w-14, label)
 
+    def test_the_carried_number_can_be_clicked_away(self):
+        from lantern.homes import CHIP
+        keydown(self.g, pg.K_5)
+        self.act()
+        click(self.g, CHIP.center)
+        self.assertEqual((self.m.carry, self.m.phase), (0, 'roam'))
+
 
 if __name__ == '__main__':
     unittest.main()

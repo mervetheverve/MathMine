@@ -14,7 +14,7 @@ PLOTS = (598, 722)                  # Pip's loft, then the rope maker's treehous
 SPOTS = ((112, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
 CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
 ACTIONS = ('Fasten the rails', "To Pip's house", 'To the treehouse', 'To the houses')
-GOALS = ('The houses are too high. Make two rails, 10 long.',
+GOALS = ('Click planks to make two rails, 10 long.',
          'The ramp works! Push the cart up.',
          'One more roof for the rope maker.',
          'The wood is at both houses!')
@@ -36,8 +36,20 @@ def path(x):
 
 
 def on_rail(rail, p):
-    """True if a click at p is on one of the two sloping rails."""
-    return FOOT[0] <= p[0] <= TOP[0] and abs(p[1]-path(p[0])-OFFSETS[rail]) < 24
+    """Number of the plank place at p on this rail, or None. Long rails run past 10."""
+    run = (TOP[0]-FOOT[0])/LENGTH
+    i = int((p[0]-FOOT[0])//run)
+    y = FOOT[1]+OFFSETS[rail]+(p[0]-FOOT[0])*(TOP[1]-FOOT[1])/(TOP[0]-FOOT[0])
+    return i if 0 <= i < 14 and abs(p[1]-y) < 24 else None
+
+
+def chip_rect(rail, i):
+    """The chosen numbers in the bottom bar, back rail on top."""
+    return pg.Rect(352+i*58, (569, 546)[rail], 42, 20)
+
+
+def plot_rect(i):
+    return pg.Rect(PLOTS[i]-54, 100, 108, 158)
 
 
 class Boardwalk(Site):
@@ -147,11 +159,27 @@ class Boardwalk(Site):
                 if bundle_rect(i).inflate(10, 14).collidepoint(p):
                     self.toggle(g, i)
                     return True
-            for r in (0, 1):
-                if on_rail(r, p):
-                    self.active = r
+            for r, rail in enumerate(self.rails):
+                for i, bundle in enumerate(rail):
+                    if chip_rect(r, i).inflate(8, 3).collidepoint(p):
+                        self.toggle(g, bundle)
+                        self.active = r
+                        return True
+            for r, rail in enumerate(self.rails):
+                place = on_rail(r, p)
+                owners = [b for b in rail for _ in range(BUNDLES[b])]
+                if place is None or place >= max(LENGTH, len(owners)):
+                    continue
+                if place < len(owners):  # take this bundle back
+                    self.toggle(g, owners[place])
+                else:
                     g.cue('select')
-                    return True
+                    self.nudge()
+                self.active = r
+                return True
+        elif self.step < DONE and plot_rect(self.step-PIP).collidepoint(p):
+            self.visit()
+            return True
         elif self.step < DONE and pg.Rect(self.cart-34, path(self.cart)-70, 68, 80).collidepoint(p):
             self.visit()
             return True

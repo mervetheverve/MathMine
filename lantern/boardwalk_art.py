@@ -7,8 +7,8 @@ import pygame as pg
 from pygame.draw import circle, line, polygon
 from .art import BROWN, GOLD, INK, IVORY, LIGHT, box, panel, text, timber, star
 from .boardwalk import (ACTIONS, BUNDLES, DONE, FOOT, GOALS, LENGTH, OFFSETS, PIP, PLOTS, RAILS,
-                        ROPE, TIMES, TOP, bundle_rect, path)
-from .site_art import SHADES, actors, frame, river, sky
+                        ROPE, TIMES, TOP, bundle_rect, chip_rect, path, plot_rect)
+from .site_art import SHADES, actors, blink, chip, frame, guide, river, sky, spotlight
 
 UNIT = (TOP[0]-FOOT[0])/LENGTH
 SLOPE = (TOP[1]-FOOT[1])/(TOP[0]-FOOT[0])
@@ -82,13 +82,15 @@ def slot(s, rail, i, bright):
     x, y = FOOT[0]+i*UNIT, FOOT[1]+OFFSETS[rail]+i*UNIT*SLOPE
     ex, ey = x+UNIT-5, y+(UNIT-5)*SLOPE
     color = GOLD if bright else IVORY
+    if bright:
+        polygon(s, GOLD, [(x+3, y-6), (ex-2, ey-6), (ex-2, ey+6), (x+3, y+6)])
     for dy in (-6, 6):
         line(s, color, (x+3, y+dy+3*SLOPE), (ex-3, ey+dy-3*SLOPE), 2)
     for px, py in ((x, y), (ex, ey)):
         line(s, color, (px, py-3), (px, py+3), 2)
 
 
-def rails(s, m):
+def rails(s, m, t):
     for r in (1, 0):  # back rail first
         laid = [g for g, n in enumerate(m.groups[r]) for _ in range(n)]
         misfit = m.phase == 'tilt' and len(laid) != LENGTH
@@ -98,7 +100,7 @@ def rails(s, m):
             if i < len(laid):
                 plank(s, r, i, 2 if flash and i >= LENGTH else laid[i] % 2, dy)
             else:
-                slot(s, r, i, flash)
+                slot(s, r, i, flash or blink(m, t))
         if m.phase == 'roam' and m.active == r and len(m.rails[r]) < 2:
             # The arrow shows where the next bundle will go.
             x, y = FOOT[0]-16, FOOT[1]+OFFSETS[r]
@@ -186,7 +188,7 @@ def draw(s, g, painter):
         home(s, i)
     raft(s, m)
     if m.step == RAILS:
-        rails(s, m)
+        rails(s, m, t)
     else:
         ramp(s, m)
     deliveries(s, m)
@@ -203,7 +205,7 @@ def status(m):
     if m.phase == 'rise':
         return 'Both rails match. The ramp is steady!'
     if m.step == RAILS and any(m.rails):
-        return 'Make both rails 10 long.'
+        return 'Make each rail 10 long.'
     return GOALS[m.step]
 
 
@@ -217,16 +219,38 @@ def alert(m):
     return f"The ramp wobbles. A rail is too {'short' if short else 'long'}!"
 
 
+def pointers(m):
+    """What to click next and the words beside it. Empty when only the button is left."""
+    if m.phase != 'roam' or m.step != RAILS or any(m.rails) and not m.tested and not m.nudged:
+        return [], ''
+    used = m.rails[0]+m.rails[1]
+    full = len(used) == len(BUNDLES)
+    rects = [bundle_rect(i) for i in range(len(BUNDLES)) if full or i not in used]
+    return rects, 'Click to take one back' if full else 'Click the planks'
+
+
 def boardwalk_overlay(s, g, button):
     m = g.boardwalk
     frame(s, g, m, button, 'Mill', 'Build a way up to the houses', ACTIONS[m.step],
-          m.step != RAILS or any(m.rails) and not m.tested, alert(m))
+          m.step != RAILS or any(m.rails) and not m.tested, alert(m), m.step != RAILS)
+    t = 0 if g.reduced else m.now
+    if m.step in (PIP, ROPE):
+        spotlight(s, plot_rect(m.step-PIP), blink(m, t))
+    rects, words = pointers(m)
+    if rects:
+        guide(s, t, rects, words, (470, 487), False)
     if m.step == RAILS and any(m.rails) and m.phase in ('roam', 'tilt'):
-        text(s, status(m), 168, 566, 15)
+        text(s, status(m), 150, 566, 15)
         for r, y in ((1, 555), (0, 578)):
-            sums = ' + '.join(map(str, m.groups[r])) or '?'
+            text(s, ('Front', 'Back')[r], 322, y, 16, GOLD)
+            for i, n in enumerate(m.groups[r]):
+                chip(s, chip_rect(r, i), n)
+            if len(m.groups[r]) == 2:
+                text(s, '+', chip_rect(r, 0).right+8, y, 16, GOLD)
             # Totals appear only after a test, so adding stays the child's job.
-            total = f' = {m.totals[r]}' if m.tested else ''
-            text(s, ('Front   ', 'Back   ')[r]+sums+total, 442, y, 17, GOLD)
+            if m.tested:
+                text(s, f'= {m.totals[r]}', 478, y, 17, GOLD)
+            elif not m.groups[r]:
+                text(s, '?', 372, y, 17, GOLD)
     else:
         text(s, status(m), 282, 566, 17)

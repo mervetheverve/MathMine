@@ -1,7 +1,7 @@
 """Simple shapes and interface shared by the World 1 building sites."""
 from math import sin
-from pygame.draw import circle, polygon
-from .art import GOLD, IVORY, box, panel, text
+from pygame.draw import circle, line, polygon
+from .art import GOLD, INK, IVORY, box, font, panel, text
 from .site import ACTION, RETURN, SITE_PAUSE
 
 WATER, FOAM = '#3fb3c9', '#b9f5ee'
@@ -51,10 +51,71 @@ def actors(s, g, m, painter, t, busy):
     s.blit(sprite, sprite.get_rect(center=(bx, by)))
 
 
-def frame(s, g, m, button, back, title, action, ready, alert=''):
+def blink(m, t):
+    """True while the place that needs something is lit. t is 0 with reduced motion."""
+    return m.phase == 'roam' and (not t or int(t/400) % 2 == 1)
+
+
+def spotlight(s, r, lit):
+    """Blink around a place to work."""
+    if lit:
+        box(s, INK, r.inflate(12, 12), 10, 7)
+        box(s, GOLD, r.inflate(9, 9), 9, 4)
+
+
+def chip(s, r, n):
+    """A chosen number. Clicking it takes it back."""
+    box(s, GOLD, r, 6)
+    box(s, '#484565', r.inflate(-4, -4), 5)
+    text(s, n, r.x+r.w*.36, r.centery-1, min(21, r.h-3), GOLD)
+    x, y = r.right-10, r.centery
+    for d in (-3, 3):
+        line(s, '#ff8f78', (x-3, y-d), (x+3, y+d), 2)
+
+
+def cross(s, x, y, size=9):
+    """Marks a part that does not belong."""
+    for color, width in ((INK, 8), ('#fa7358', 4)):
+        for d in (-size, size):
+            line(s, color, (x-size, y-d), (x+size, y+d), width)
+
+
+def arrow(s, x, y, t, down=True):
+    """A bouncing arrow with its tip at x, y."""
+    bounce = round(4*sin(t/160))
+    for grow, color in ((4, INK), (0, GOLD)):
+        w, h = 11+grow, 16+grow
+        if down:
+            points = [(x-w, y-h+bounce), (x+w, y-h+bounce), (x, y+grow+bounce)]
+        else:
+            points = [(x+h+bounce, y-w), (x+h+bounce, y+w), (x-grow+bounce, y)]
+        polygon(s, color, points)
+
+
+def guide(s, t, rects, words, at, down=True):
+    """Outline everything that can be clicked next and say so beside it.
+
+    All the choices light up alike, so this never gives away the answer.
+    at is the left edge and center height of the label.
+    """
+    glow = GOLD if not t or int(t/400) % 2 else IVORY
+    for r in rects:
+        box(s, glow, r.inflate(8, 8), 8, 3)
+    x, y = at
+    w = font(18).size(words)[0]+28
+    panel(s, (x, y-17, w, 34), '#b3402f')
+    text(s, words, x+w//2, y-1, 18)
+    if down:
+        arrow(s, x+w//2, y+30, t)
+    else:
+        arrow(s, x-24, y, t, False)
+
+
+def frame(s, g, m, button, back, title, action, ready, alert='', only=False):
     """Title, buttons and the empty message strip.
 
     An alert takes the title's place and says why the last try did not work.
+    only means the button is the one thing to do, so an arrow points at it.
     """
     button(s, RETURN, back)
     if alert:
@@ -69,3 +130,5 @@ def frame(s, g, m, button, back, title, action, ready, alert=''):
     panel(s, (8, 538, 784, 58))
     if m.phase == 'roam':
         button(s, ACTION, action, False, ready, not ready)
+        if only:
+            arrow(s, ACTION.centerx, ACTION.y-14, 0 if g.reduced else m.now)

@@ -10,9 +10,9 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                   PYGAME_HIDE_SUPPORT_PROMPT='1')
 import pygame as pg
 
-from lantern.mill import (ACTIONS, CHANNEL, DONE, NEED, PADDLES, RACKS, TOWLINE, TROUGH, UNLASH,
-                          WINCH, rack_rect)
-from lantern.mill_art import alert
+from lantern.mill import (ACTIONS, CHANNEL, DONE, NEED, PADDLES, RACKS, TOWLINE, UNLASH,
+                          WINCH, chip_rect, rack_rect, slot_point)
+from lantern.mill_art import alert, pointers
 from lantern.site_art import ALERT
 from lantern.site import ACTION, HINT_AFTER, RETURN, SITE_PAUSE
 from lantern.play import PROMPT, Painter, Scene, activate, click, keydown, overlay
@@ -144,6 +144,24 @@ class MillTests(unittest.TestCase):
                     self.assertTrue(alert(self.m))
                     self.assertLess(font(23).size(alert(self.m))[0], ALERT[2]-30)
 
+    def test_something_always_shows_what_to_click(self):
+        """Gabe reached the paddles and could not tell they were there to click."""
+        for step in range(DONE+1):
+            self.jump(step)
+            self.draw()
+            rects, words = pointers(self.m)
+            self.assertEqual(bool(rects), step in NEED)
+            for r in rects:  # every outlined pile really can be clicked
+                placed = len(self.m.placed)
+                click(self.g, r.center)
+                self.assertEqual(len(self.m.placed), placed+1)
+            self.draw()
+        self.jump(CHANNEL)
+        self.put(4, 3)
+        self.assertEqual(pointers(self.m), ([], ''))  # the child decides when it is enough
+        self.act()
+        self.assertEqual(pointers(self.m)[0], [rack_rect(CHANNEL, 1), rack_rect(CHANNEL, 2)])
+
     def test_parts_can_be_taken_back(self):
         self.jump(PADDLES)
         self.put(4, 4)
@@ -154,8 +172,34 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.placed, [1])
         self.jump(CHANNEL)
         self.put(2)
-        click(self.g, TROUGH.center)
+        click(self.g, (183, 166))
         self.assertEqual(self.m.placed, [])
+
+    def test_numbers_and_placed_parts_can_be_clicked_away(self):
+        """Gabe clicked the numbers in the bottom bar and nothing happened."""
+        for step, size in ((CHANNEL, 4), (PADDLES, 4)):
+            for gone in range(size):
+                self.jump(step)
+                for i in range(size):
+                    self.m.toggle(self.g, i)
+                self.act()
+                click(self.g, chip_rect(gone).center)
+                self.assertNotIn(gone, self.m.placed)
+                self.assertEqual(len(self.m.placed), size-1)
+                self.assertEqual(self.m.phase, 'roam')
+                self.draw()
+        self.jump(PADDLES)
+        self.put(5, 3)
+        click(self.g, slot_point(6))
+        self.assertEqual(self.m.groups, [5])
+        click(self.g, slot_point(6))  # an empty slot shows the paddles again
+        self.assertEqual(self.m.groups, [5])
+        self.assertEqual(len(pointers(self.m)[0]), 3)
+        self.tick(4000)
+        self.assertEqual(self.m.tries, [0, 0])  # and is never a test
+
+    def test_bottom_bar_never_runs_into_the_button(self):
+        self.assertLess(chip_rect(3).right+46, ACTION.x)
 
     def test_nothing_chosen_shows_the_gap_without_a_miss(self):
         self.act()

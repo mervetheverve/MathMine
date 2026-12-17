@@ -175,6 +175,24 @@ class BoardwalkTests(unittest.TestCase):
         for label in ACTIONS:
             self.assertLess(font(24).size(label)[0], ACTION.w-14, label)
 
+    def test_numbers_and_laid_planks_can_be_clicked_away(self):
+        from lantern.boardwalk import FOOT, OFFSETS, chip_rect, path
+        for rail in (0, 1):
+            for i in (0, 1):
+                for by_number in (True, False):
+                    self.m.step, self.m.phase = 0, 'roam'
+                    self.m.rails = [[0, 3], [1, 2]]  # 6 + 3 and 7 + 4
+                    self.act()
+                    bundle = self.m.rails[rail][i]
+                    x = FOOT[0]+(17 if not i else 34*8+17)
+                    at = chip_rect(rail, i).center if by_number else (x, path(x)+OFFSETS[rail])
+                    click(self.g, at)
+                    self.assertNotIn(bundle, self.m.rails[rail])
+                    self.assertEqual(sum(map(len, self.m.rails)), 3)
+                    self.assertEqual(self.m.active, rail)  # the next bundle goes here
+                    self.painter.draw(self.screen, self.g)
+                    overlay(self.screen, self.g)
+
 
 if __name__ == '__main__':
     unittest.main()

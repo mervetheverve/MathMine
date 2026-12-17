@@ -17,6 +17,8 @@ WAITING = (58, 122)  # where each family stands until its house is ready
 ACTIONS = ('Set the supports', 'Raise the roof', 'Bring them home', '')
 TIMES = dict(lean=1600, prop=900, roof=900, home=2200)
 
+CHIP = pg.Rect(424, 551, 44, 30)  # the number being carried, in the bottom bar
+
 
 def support_rect(i):
     return pg.Rect(250+i*44, 448, 34, 72)
@@ -159,6 +161,9 @@ class Homes(Site):
 
     def choose_click(self, g, p):
         if self.step < self.last and self.stage == SUPPORTS:
+            if self.carry and CHIP.inflate(8, 10).collidepoint(p):
+                self.take(g, 0)
+                return True
             for i in range(self.stock):
                 if support_rect(i).inflate(8, 16).collidepoint(p):
                     self.take(g, self.carry+(-1 if i < self.carry else 1))

@@ -17,7 +17,7 @@
 | `family.walk_in`, `pip.walk_right` | `family`, `animal` | `m.families`, `m.leading`, phase `home` |
 | `home.pennant_move`, `home.workshop_open` | `flag`, `house` | phase `home` |
 
-**Keep the alerts.** Each scene's `alert` function gives the red banner that explains a wrong try. Gabe got stuck at the mill without it. Keep the gold arrow where the water must land and the crosses on extra boards.
+**Keep the alerts.** Each scene's `alert` function gives the red banner that explains a wrong try. Gabe got stuck at the mill without it. Each scene's `pointers` function lights up what can be clicked next, because Gabe could not tell that the paddle piles were clickable. Keep both, and draw piles so they look like things to pick up. **Gabe's rule: wherever something must be added, that place blinks.** `blink` and `spotlight` in `site_art.py` do this for gaps, slots, rails, supports, roofs and work spots. Finished art must keep it. Keep the gold arrow where the water must land and the crosses on extra boards.
 
 **Keep readable.** Planks, gaps and supports must stay countable. Both rails must show where ten ends, so a short or long rail is obvious. The pennant currently jumps to the house with no travel motion.
 

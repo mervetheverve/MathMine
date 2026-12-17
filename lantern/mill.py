@@ -3,6 +3,7 @@
 State and clock only. Every quantity is a pile of real parts. Picking parts is
 free exploration. Only opening the sluice or fastening the paddles tests them.
 """
+from math import cos, hypot, pi, sin
 import pygame as pg
 from .site import Site, whole
 
@@ -17,16 +18,19 @@ CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (650, 310), (600, 460)
           (735, 300))
 ACTIONS = ('Open the sluice', 'Fasten paddles', 'Reset the rope', 'Open the sluice',
            'Pull the winch', 'Untie the raft', 'Make a crank', 'To the landing')
-GOALS = ("Water can't reach the wheel. Fill 5 gaps.", 'The wheel has no paddles! Fill 8 slots.',
-         'The rope fell off the winch.', 'The wheel is ready for water.',
-         'The wheel is turning! Bring in the raft.', 'The boards are here! Step onto the raft.',
-         'The mill can make things now.', 'You got the boards and a pump crank!')
+GOALS = ('Click boards to fill all 5 gaps.', 'Click paddles to fill all 8 slots.',
+         'The rope fell off the winch. Put it back.', 'The wheel is ready. Let the water in!',
+         'The wheel is turning! Pull in the raft.', 'The boards are here! Untie the raft.',
+         'Now make a crank for the pump.', 'You got the boards and a pump crank!')
+TITLES = ('Bring water to the wheel', 'Give the wheel 8 paddles', 'Put the rope back',
+          'Make the wheel turn') + ('Bring the boards ashore',)*4
 TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, reseat=500, start=1200, tow=3800,
              unlash=900, lathe=1500)
 # The phase and sound that follow each finished step.
 RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'chime'),
            ('tow', 'select'), ('unlash', 'wood'), ('lathe', 'wood'))
-TROUGH = pg.Rect(160, 148, 230, 36)
+SECTION = 46                        # length of one board in the channel, from x = 160
+WHEEL, RADIUS = (405, 268), 84
 GATE = pg.Rect(128, 118, 34, 162)
 HOTSPOTS = (GATE, pg.Rect(318, 180, 174, 174), pg.Rect(535, 225, 100, 200), GATE,
             pg.Rect(625, 290, 50, 75), pg.Rect(535, 440, 130, 90), pg.Rect(680, 160, 120, 190),
@@ -37,6 +41,19 @@ def rack_rect(step, i):
     """Parts lie side by side, so a pile's width is its quantity."""
     left = 14 + sum(n*15+18 for n in RACKS[step][:i])
     return pg.Rect(left, 290, RACKS[step][i]*15+10, 46)
+
+
+def chip_rect(i):
+    """The chosen numbers in the bottom bar."""
+    return pg.Rect(296+i*56, 551, 40, 30)
+
+
+def slot_point(i, angle=0):
+    """Where paddle i sits. Past 8 they lie in front of the wheel."""
+    if i >= NEED[PADDLES]:
+        return 350+(i-8)*26, 387
+    a = angle-pi/2+i*pi/4
+    return WHEEL[0]+RADIUS*cos(a), WHEEL[1]+RADIUS*sin(a)
 
 
 class Mill(Site):
@@ -145,13 +162,37 @@ class Mill(Site):
             if same:
                 self.toggle(g, (free or same[::-1])[0])
 
+    def part_at(self, p):
+        """Number of the board or paddle place at p, or None."""
+        if self.step == CHANNEL and 140 <= p[1] <= 192:
+            i = int((p[0]-160)//SECTION)
+            return i if 0 <= i < max(NEED[CHANNEL], self.total) else None
+        if self.step == PADDLES:
+            for i in range(max(NEED[PADDLES], self.total)):
+                x, y = slot_point(i)
+                if hypot(p[0]-x, p[1]-y) < (24 if i < 8 else 14):
+                    return i
+        return None
+
     def choose_click(self, g, p):
+        for i, pile in enumerate(self.placed):
+            if chip_rect(i).inflate(8, 10).collidepoint(p):
+                self.toggle(g, pile)
+                return True
         for i in range(len(RACKS.get(self.step, ()))):
             if rack_rect(self.step, i).inflate(8, 10).collidepoint(p):
                 self.toggle(g, i)
                 return True
-        if self.step == CHANNEL and self.placed and TROUGH.collidepoint(p):
-            self.toggle(g, self.placed[-1])
+        part = self.part_at(p)
+        if part is not None:
+            # A placed part goes back with its pile. An empty place shows what fits it.
+            owners = [pile for pile in self.placed for _ in range(RACKS[self.step][pile])]
+            if part < len(owners):
+                self.toggle(g, owners[part])
+            else:
+                self.nudge()
+        elif self.step == PADDLES and HOTSPOTS[PADDLES].collidepoint(p):
+            self.nudge()
         elif HOTSPOTS[self.step].collidepoint(p):
             self.visit()
         else:

@@ -11,6 +11,7 @@ SITE_PAUSE = pg.Rect(745, 12, 46, 44)
 ACTION = pg.Rect(556, 547, 226, 42)
 SPEED = .235
 HINT_AFTER = 6000
+NUDGE = 3000
 
 
 def whole(value, limit):
@@ -39,6 +40,7 @@ class Site:
         self.facing = 0
         self.beetle = (self.start[0]-30, self.start[1]-74)
         self.idle_since = 0
+        self.nudged_at = -NUDGE
 
     # Each site fills these in.
     def record(self):
@@ -86,6 +88,14 @@ class Site:
 
     def stir(self):
         self.idle_since = self.now
+
+    @property
+    def nudged(self):
+        """The child just clicked an empty spot, so show again what goes there."""
+        return self.now-self.nudged_at < NUDGE
+
+    def nudge(self):
+        self.nudged_at = self.now
 
     def ask_for_hint(self):
         self.idle_since = self.now-HINT_AFTER-1

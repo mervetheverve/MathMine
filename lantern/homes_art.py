@@ -6,9 +6,9 @@ from math import cos, pi, sin
 import pygame as pg
 from pygame.draw import circle, ellipse, line, polygon
 from .art import CYAN, GOLD, INK, IVORY, LIGHT, NAVY, box, panel, text, timber, star
-from .homes import (ACTIONS, CENTERS, DECK, FAMILY, FLOOR, FULL, HALF, HOME, PIP, ROOF, ROPE,
+from .homes import (ACTIONS, CENTERS, CHIP, DECK, FAMILY, FLOOR, FULL, HALF, HOME, PIP, ROOF, ROPE,
                     STANDING, SUPPORTS, TIMES, WAITING, support_rect)
-from .site_art import actors, frame, river, sky
+from .site_art import actors, blink, chip, frame, guide, river, sky, spotlight
 
 NAMES = ("Pip's house", 'The treehouse')
 CORAL, MINT = '#fa7358', '#67d4ac'
@@ -53,6 +53,7 @@ def house(s, m, h, t):
     full = FULL[h] if stage > SUPPORTS else STANDING[h]
     trying = m.carry if phase == 'lean' else 0
     lean = 5*sin(m.age/80) if phase == 'lean' else 0
+    lit_up = mine and blink(m, t)  # the place that needs something
     # Supports. Every missing one is a countable gap.
     for i in range(FULL[h]):
         x = round(cx-half+14+i*(2*half-28)/(FULL[h]-1))
@@ -62,7 +63,7 @@ def house(s, m, h, t):
             timber(s, x-7, FLOOR+10+rise, 14, 104-rise, 2 if i >= STANDING[h] else i % 2)
         else:
             flash = phase == 'lean' and int(m.age/180) % 2
-            box(s, NAVY, (x-8, FLOOR+13, 16, 100), 3)
+            box(s, GOLD if lit_up else NAVY, (x-8, FLOOR+13, 16, 100), 3)
             box(s, GOLD if flash else IVORY, (x-8, FLOOR+13, 16, 100), 3, 2)
     extra = STANDING[h]+trying-FULL[h]
     for i in range(max(0, extra)):  # supports with nowhere to go
@@ -113,11 +114,14 @@ def house(s, m, h, t):
         for i in range(0, 10, 2):
             a, b = i/10, (i+1)/10
             for side in (-1, 1):
-                line(s, IVORY, (cx+side*(half+6)*a, y-68*(1-a)), (cx+side*(half+6)*b, y-68*(1-b)), 2)
+                line(s, GOLD if lit_up and stage == ROOF else IVORY, (cx+side*(half+6)*a, y-68*(1-a)),
+                     (cx+side*(half+6)*b, y-68*(1-b)), 6 if lit_up and stage == ROOF else 2)
         # The roof kit waits beside the house.
         x = cx+half+50
         polygon(s, INK, [(x-32, 398), (x, 372), (x+32, 398)])
         polygon(s, '#2f8f7c', [(x-25, 396), (x, 377), (x+25, 396)])
+    if stage == FAMILY:
+        spotlight(s, pg.Rect(cx-13, 233, 26, 57), lit_up)
     if stage == HOME and (phase != 'home' or p > .75):
         flag(s, cx, 136, FLAGS[h], t)
     if m.phase == 'roam' and m.step < m.last and mine:
@@ -227,19 +231,37 @@ def alert(m):
     return f'The house leans! {thing} still missing.' if gap > 0 else f'{thing} too many!'
 
 
+def pointers(m):
+    """What to click next and the words beside it. Empty when only the button is left."""
+    if m.phase != 'roam' or m.step == m.last or m.stage != SUPPORTS or m.carry and not m.tested:
+        return [], ''
+    long = m.carry > m.missing
+    rects = [support_rect(i).move(0, -8 if i < m.carry else 0) for i in range(m.stock)
+             if (i < m.carry) == long]
+    return rects, 'Put some back' if long else 'Add more' if m.carry else 'Click the supports'
+
+
 def homes_overlay(s, g, button):
     m = g.homes
     done = m.step == m.last
     sums = not done and m.stage == SUPPORTS and m.phase in ('roam', 'lean')
     frame(s, g, m, button, 'Ramp', 'Bring both families home',
           'To the ramp' if done else ACTIONS[m.stage],
-          not sums or m.carry > 0 and not m.tested, alert(m))
+          not sums or m.carry > 0 and not m.tested, alert(m), not sums)
+    rects, words = pointers(m)
+    if rects:
+        guide(s, 0 if g.reduced else m.now, rects, words, (588, 484), False)
     if sums:
         text(s, status(m), 182, 566, 15)
         start = STANDING[m.target]
         total = start+m.carry if m.tested else FULL[m.target]
         # Before a test the goal is shown. After a miss, what was really built.
-        text(s, f'{start}  +  {m.carry or "?"}  =  {total}' if m.tested or not m.carry
-             else f'{start}  +  {m.carry}', 454, 566, 22, GOLD)
+        text(s, f'{start}  +', 392, 565, 22, GOLD)
+        if m.carry:
+            chip(s, CHIP, m.carry)
+        else:
+            text(s, '?', CHIP.centerx, 565, 22, GOLD)
+        if m.tested or not m.carry:
+            text(s, f'=  {total}', 506, 565, 22, GOLD)
     else:
         text(s, status(m), 278, 566, 17)
