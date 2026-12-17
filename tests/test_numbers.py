@@ -8,10 +8,9 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                   PYGAME_HIDE_SUPPORT_PROMPT='1')
 import pygame as pg
 
-from lantern.boardwalk import BUNDLES, RAILS, STEPS, WALKWAY, bundle_rect
+from lantern.boardwalk import BUNDLES, PUSHES, RAILS, STEPS, WALKWAY, bundle_rect
 from lantern.homes import FULL, LADDERS, ROOFS, STANDING, STOCK, SUPPORTS
-from lantern.mill import NEED, RACKS
-from lantern.piles import Job
+from lantern.mill import JOBS, LATHE, MISS
 from lantern.play import Painter, Scene, activate, keydown, overlay
 from lantern.site import VARIANTS
 from solve import answers, solve
@@ -25,10 +24,9 @@ class NumbersTests(unittest.TestCase):
         cls.painter = Painter()
 
     def test_every_problem_is_fair(self):
-        jobs = [Job(NEED[s], rack, 'x') for s in NEED for rack in RACKS[s]]
-        jobs += STEPS+WALKWAY
-        jobs += [j for house in ROOFS+LADDERS for j in house]
-        self.assertEqual(len(jobs), 10*VARIANTS)
+        jobs = [j for three in (*JOBS.values(), *LATHE, STEPS, PUSHES, WALKWAY, *ROOFS, *LADDERS)
+                for j in three]
+        self.assertEqual(len(jobs), 14*VARIANTS)
         for job in jobs:
             with self.subTest(job=job):
                 self.assertTrue(answers(job))
@@ -72,7 +70,7 @@ class NumbersTests(unittest.TestCase):
             with self.subTest(variant=variant):
                 g, problems = self.play(variant)
                 self.assertEqual(g.homes.step, g.homes.last)
-                self.assertEqual(problems, 14)
+                self.assertEqual(problems, 18)
                 self.assertEqual((sum(g.mill.tries), g.boardwalk.tries, g.homes.tries),
                                  (0, 0, [0, 0]))
 
@@ -92,7 +90,7 @@ class NumbersTests(unittest.TestCase):
         for variant in range(VARIANTS):
             g = Scene()
             g.use_numbers(variant)
-            for site, steps in ((g.mill, NEED), (g.boardwalk, (1, 2))):
+            for site, steps in ((g.mill, MISS), (g.boardwalk, (1, 2))):
                 for site.step in steps:
                     self.assertLess(site.rack_rect(3).right, 430)
             for g.homes.target in (0, 1):

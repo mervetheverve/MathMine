@@ -305,7 +305,7 @@ def homes_overlay(s, g, button):
     title, action = 'Bring both families home', 'To the ramp' if done else ACTIONS[m.stage]
     if m.job:
         what = 'roof' if m.stage == ROOF else 'ladder'
-        title = f'This {what} needs {m.job.need} {m.job.part}s'
+        title = f'This {what} needs {m.job.need} {m.job.parts()}'
         action = ('Raise the roof', 'Fix the ladder')[m.stage-ROOF]
     frame(s, g, m, button, 'Ramp', title, action, ready, alert(m), not sums and not m.job)
     if sums:

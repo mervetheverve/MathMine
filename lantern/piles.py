@@ -14,6 +14,9 @@ class Job(NamedTuple):
     part: str       # what one thing in a pile is called
     start: int = 0  # places filled before the child begins
 
+    def parts(self, n=2):
+        return self.part+('' if n == 1 else 'es' if self.part.endswith('sh') else 's')
+
 
 def chip_rect(i, start=0):
     """The chosen numbers in the bottom bar."""

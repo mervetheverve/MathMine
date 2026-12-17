@@ -116,6 +116,7 @@ def ramp(s, m, t):
         line(s, INK, (x, path(x)), (x, 432), 10)
         line(s, '#8c5a34', (x, path(x)), (x, 432), 6)
     steps = laid(m) if m.step == PIP and m.job else [None]*LENGTH
+    pushing = m.step == PIP and m.laid  # the steps are in, now they measure the way up
     if m.phase == 'rise':
         steps = steps[:round(len(steps)*p)]
     shake = 3*sin(m.age/60) if m.phase == 'tilt' and m.step == PIP else 0
@@ -124,7 +125,7 @@ def ramp(s, m, t):
         y, ny = path(x)+shake, path(x+UNIT)+shake
         w = UNIT-3
         if i >= len(steps):
-            polygon(s, GOLD if blink(m, t) else '#33507a',
+            polygon(s, GOLD if blink(m, t) else '#b86f3d' if pushing else '#33507a',
                     [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)])
             polygon(s, IVORY, [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)], 2)
             continue
@@ -159,13 +160,21 @@ def walkway(s, m, t):
             box(s, IVORY, r, 2, 1)
 
 
+def board(s, x, y, i):
+    timber(s, x, y+1, 14, 18, i % 2)
+
+
+def push(s, x, y, i):
+    polygon(s, GOLD, [(x+2, y+2), (x+12, y+10), (x+2, y+18)])
+
+
 def raft(s, m):
     bob = 0
     box(s, INK, (14, 450, 416, 78), 8)
     for i in range(16):
         timber(s, 18+i*25+bob, 454, 24, 68, i % 2)
     if m.step > RAILS:
-        rack(s, m, lambda s, x, y, i: timber(s, x, y+1, 14, 18, i % 2))
+        rack(s, m, push if m.step == PIP and m.laid else board)
         return
     for i, n in enumerate(m.bundles):
         r = bundle_rect(i, m.variant)
@@ -274,8 +283,11 @@ def boardwalk_overlay(s, g, button):
         ready = not m.job or bool(m.placed) and not m.tested
     title = 'Build a way up to the houses'
     if m.job:
-        title = f"The {'ramp' if m.step == PIP else 'walkway'} needs {m.job.need} {m.job.part}s"
+        title = f"The {'ramp' if m.step == PIP else 'walkway'} needs {m.job.need} {m.job.parts()}"
     action = ('Lay the steps', 'Lay the boards')[m.step-PIP] if m.job else ACTIONS[m.step]
+    goal = f'{m.job.start} {m.job.parts()} are in. How many more?' if m.job else ''
+    if m.job and m.step == PIP and m.laid:
+        title, action = 'Push the cart to the top', 'Push the cart'
     frame(s, g, m, button, 'Mill', title, action, ready, alert(m), m.step != RAILS and not m.job)
     if m.step == RAILS and any(m.rails) and m.phase in ('roam', 'tilt'):
         text(s, status(m), 150, 566, 15)
@@ -290,7 +302,7 @@ def boardwalk_overlay(s, g, button):
                 text(s, f'= {m.totals[r]}', 478, y, 17, GOLD)
             elif not m.rail_groups[r]:
                 text(s, '?', 372, y, 17, GOLD)
-    elif not pile_sum(s, m, f'{m.job.start} {m.job.part}s are in. How many more?' if m.job else ''):
+    elif not pile_sum(s, m, goal):
         text(s, status(m), 282, 566, 17)
     if m.step in (PIP, ROPE) and not m.job:
         spotlight(s, plot_rect(m.step-PIP), blink(m, t))

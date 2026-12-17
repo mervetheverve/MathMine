@@ -8,12 +8,26 @@ from .piles import Job, Piles
 from .site import whole
 
 (CHANNEL, PADDLES, TOWLINE, SLUICE, WINCH, UNLASH, CRANK, DONE) = range(8)
-NEED = {CHANNEL: 5, PADDLES: 8, TOWLINE: 7, WINCH: 9}
-PARTS = {CHANNEL: 'board', PADDLES: 'paddle', TOWLINE: 'rope', WINCH: 'pull'}
-RACKS = {CHANNEL: ((2, 4, 3, 1), (3, 4, 2, 3), (1, 3, 4, 2)),
-         PADDLES: ((5, 4, 3, 4), (6, 3, 2, 5), (7, 2, 6, 1)),
-         TOWLINE: ((5, 3, 2, 6), (4, 6, 3, 2), (5, 1, 6, 3)),
-         WINCH: ((6, 4, 3, 2), (5, 3, 4, 2), (7, 4, 2, 3))}
+# One job for each set of numbers.
+JOBS = {
+    CHANNEL: (Job(5, (2, 4, 3, 1), 'board'), Job(5, (3, 4, 2, 3), 'board'),
+              Job(5, (1, 3, 4, 2), 'board')),
+    PADDLES: (Job(8, (5, 4, 3, 4), 'paddle'), Job(8, (6, 3, 2, 5), 'paddle'),
+              Job(8, (7, 2, 6, 1), 'paddle')),
+    TOWLINE: (Job(7, (5, 3, 2, 6), 'rope'), Job(7, (4, 6, 3, 2), 'rope'),
+              Job(7, (5, 1, 6, 3), 'rope')),
+    SLUICE: (Job(7, (4, 3, 2, 1), 'turn', 2), Job(7, (5, 4, 2, 1), 'turn', 1),
+             Job(7, (3, 2, 1, 2), 'turn', 3)),
+    WINCH: (Job(10, (5, 3, 2, 4), 'pull', 2), Job(10, (4, 6, 3, 2), 'pull', 3),
+            Job(10, (6, 4, 3, 2), 'pull', 1))}
+# The crank is cut on the lathe, then finished.
+LATHE = ((Job(8, (5, 4, 3, 2), 'turn'), Job(8, (6, 3, 1, 2), 'turn'), Job(8, (7, 3, 4, 1), 'turn')),
+         (Job(10, (5, 2, 3, 1), 'turn', 4), Job(10, (4, 3, 2, 1), 'turn', 5),
+          Job(10, (6, 4, 3, 2), 'turn', 3)))
+NEED = {step: jobs[0].need for step, jobs in JOBS.items()}
+# What a wrong try looks like, in the order the tries are saved.
+MISS = {CHANNEL: 'spill', PADDLES: 'loose', TOWLINE: 'snap', WINCH: 'drift', SLUICE: 'stick',
+        CRANK: 'jam'}
 # Where the hero stands to work on each step.
 SPOTS = ((128, 424), (470, 424), (565, 424), (128, 424), (655, 424), (600, 492), (690, 424),
          (690, 424))
@@ -23,13 +37,14 @@ CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (650, 310), (600, 460)
 ACTIONS = ('Open the sluice', 'Fasten paddles', 'Tie the rope', 'Open the sluice',
            'Pull the winch', 'Untie the raft', 'Make a crank', 'To the landing')
 GOALS = ('Click boards to fill all 5 gaps.', 'Click paddles to fill all 8 slots.',
-         'The rope snapped! Fill all 7 gaps.', 'The wheel is ready. Let the water in!',
-         'The landing is 9 spaces away. Make 9.', 'The boards are here! Untie the raft.',
-         'Now make a crank for the pump.', 'You got the boards and a pump crank!')
+         'The rope snapped! Fill all 7 gaps.', 'The gate opens at 7.',
+         'The landing is at 10.', 'The boards are here! Untie the raft.',
+         'Turn the lathe 8 times to cut a crank.', 'You got the boards and a pump crank!')
 TITLES = ('Bring water to the wheel', 'Give the wheel 8 paddles', 'Tie the raft to the winch',
-          'Make the wheel turn', 'Pull the raft 9 spaces') + ('Bring the boards ashore',)*3
+          'Turn the gate up to 7', 'Pull the raft to the landing',
+          'Bring the boards ashore', 'Cut a crank for the pump', 'Bring the boards ashore')
 TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, snap=1100, reseat=500, start=1200,
-             tow=3800, drift=3000, unlash=900, lathe=1500)
+             stick=1500, tow=3800, drift=3000, jam=1200, unlash=900, lathe=1500)
 # The phase and sound that follow each finished step.
 RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'chime'),
            ('tow', 'select'), ('unlash', 'wood'), ('lathe', 'wood'))
@@ -39,7 +54,8 @@ GATE = pg.Rect(128, 118, 34, 162)
 HOTSPOTS = (GATE, pg.Rect(318, 180, 174, 174), pg.Rect(535, 225, 100, 200), GATE,
             pg.Rect(625, 290, 50, 75), pg.Rect(535, 440, 130, 90), pg.Rect(680, 160, 120, 190),
             pg.Rect(0, 0, 0, 0))
-LANDING = 150, 50  # where the raft starts, and the length of one pull
+LANDING = 150, 600  # where the raft starts and where it lands
+DIAL = 741, 262
 KNOTS = (705, 440), (606, 276)  # the snapped rope ran from the pulley to the winch
 
 
@@ -60,37 +76,55 @@ def rope_point(i):
     return a+(c-a)*p, b+(d-b)*p
 
 
+def gauge_rect(i):
+    """Marks beside the gate, counting up."""
+    return pg.Rect(114, 266-13*i, 22, 11)
+
+
+def dial_point(i, need):
+    """Turns of the lathe go around the dial. Extra ones lie on the grass."""
+    if i >= need:
+        return 350+(i-need)*26, 387
+    a = 2*pi*(i+.5)/need-pi/2
+    return DIAL[0]+46*cos(a), DIAL[1]+46*sin(a)
+
+
 class Mill(Piles):
     name = 'mill'
     last = DONE
     spots, causes, times = SPOTS, CAUSES, TIMES
     proud = ('tow', 'unlash', 'lathe')
-    misses = ('spill', 'loose', 'snap', 'drift')
+    misses = tuple(MISS.values())
 
     def __init__(self):
         super().__init__()
-        self.tries = [0]*len(NEED)  # different wrong tries at each problem
+        self.tries = [0]*len(MISS)  # different wrong tries at each problem
+        self.cut = False  # the lathe has made the first cut
         self.angle = self.drum = 0.0
 
     @property
     def job(self):
-        if self.step in NEED:
-            return Job(NEED[self.step], RACKS[self.step][self.variant], PARTS[self.step])
+        if self.step == CRANK:
+            return LATHE[self.cut][self.variant]
+        if self.step in JOBS:
+            return JOBS[self.step][self.variant]
 
     def missed(self):
-        self.tries[list(NEED).index(self.step)] += 1
+        self.tries[list(MISS).index(self.step)] += 1
 
     def record(self):
-        return dict(step=self.step, placed=self.placed, tries=self.tries)
+        return dict(step=self.step, placed=self.placed, tries=self.tries,
+                    cut=self.cut)
 
     def restore(self, data):
         super().restore(data)
+        self.cut = data.get('cut') is True and self.step >= CRANK
         self.restore_piles(data)
         tries = data.get('tries', [0, 0])
-        if not isinstance(tries, list) or len(tries) not in (2, len(NEED)) or not all(
+        if not isinstance(tries, list) or len(tries) not in (2, 4, len(MISS)) or not all(
                 whole(n, 10**6) for n in tries):
             raise ValueError
-        self.tries = tries+[0]*(len(NEED)-len(tries))  # older saves had two problems
+        self.tries = tries+[0]*(len(MISS)-len(tries))  # older saves had fewer problems
 
     @property
     def wet(self):
@@ -110,7 +144,9 @@ class Mill(Piles):
         if self.phase == 'tow':
             return min(1, self.age/TIMES['tow'])
         if self.phase == 'drift':  # goes as far as it was pulled, then floats back
-            return min(12, self.total)/NEED[WINCH]*max(0, sin(pi*min(1, self.age/TIMES['drift'])))
+            job = self.job
+            far = (min(job.need+2, self.total)-job.start)/(job.need-job.start)
+            return far*max(0, sin(pi*min(1, self.age/TIMES['drift'])))
         return float(self.step >= UNLASH)
 
     @property
@@ -121,19 +157,33 @@ class Mill(Piles):
         self.facing = 2
         if self.step == DONE:
             g.sites['boardwalk'].enter(g)
-        elif not self.job or self.fits(g, self.misses[list(NEED).index(self.step)]):
+        elif not self.job or self.fits(g, MISS[self.step]):
             self.clear()
+            if self.step == CRANK and not self.cut:
+                self.cut = True
+                self.begin('lathe')
+                g.cue('wood')
+                g.save()
+                return
             self.finish(g, *RESULTS[self.step])
+
+    def space_rect(self, i):
+        """Space i on the bank. The raft waits at the last one already passed."""
+        start, need = self.job.start, self.job.need
+        size = (LANDING[1]-LANDING[0])/(need-start)
+        return pg.Rect(round(LANDING[0]+(i-start)*size)+2, 426, round(size)-4, 18)
 
     def place_at(self, p):
         x, y = p
+        if self.step in (SLUICE, WINCH):
+            rect = gauge_rect if self.step == SLUICE else self.space_rect
+            return next((i for i in range(self.job.start, max(self.job.need, self.total))
+                         if rect(i).collidepoint(p)), None)
         if self.step == CHANNEL:
             i = int((x-160)//SECTION)
             return i if 140 <= y <= 192 and 0 <= i < max(5, self.total) else None
-        if self.step == WINCH:
-            i = int((x-LANDING[0])//LANDING[1])
-            return i if 424 <= y <= 446 and 0 <= i < max(9, self.total) else None
-        point = slot_point if self.step == PADDLES else rope_point
+        point = {PADDLES: slot_point, TOWLINE: rope_point}.get(
+            self.step, lambda i: dial_point(i, self.job.need))
         for i in range(max(self.job.need, self.total)):
             a, b = point(i)
             if hypot(x-a, y-b) < (24 if i < 8 and self.step == PADDLES else 14):
@@ -145,7 +195,7 @@ class Mill(Piles):
             return True
         if not HOTSPOTS[self.step].collidepoint(p):
             return False
-        if self.step in (PADDLES, TOWLINE):
+        if self.step in (PADDLES, TOWLINE, CRANK):
             self.nudge()
         else:
             self.visit()

@@ -51,6 +51,12 @@ class BoardwalkTests(unittest.TestCase):
         self.painter.draw(self.screen, self.g)
         overlay(self.screen, self.g)
 
+    def finish_step(self):
+        step = self.m.step
+        while self.m.step == step:
+            solve(self.g)
+            self.act()
+
     def put(self, *numbers):
         for n in numbers:
             keydown(self.g, pg.K_0+n)
@@ -60,8 +66,7 @@ class BoardwalkTests(unittest.TestCase):
         self.assertEqual(self.m.rail_groups, [[6, 4], [7, 3]])
         for step in (RAILS, PIP, ROPE):
             self.assertEqual(self.m.step, step)
-            solve(self.g)
-            self.act()
+            self.finish_step()
         self.assertEqual((self.m.step, self.m.tries), (DONE, 0))
         self.assertEqual(self.m.cart, PLOTS[1]-14)
         self.act()
@@ -71,11 +76,12 @@ class BoardwalkTests(unittest.TestCase):
         for n in (7, 3, 4, 6):
             click(self.g, bundle_rect(BUNDLES[0].index(n)).center)
         for step in (PIP, ROPE, DONE):
-            if self.m.job:
-                for i in answers(self.m.job)[0]:
-                    click(self.g, self.m.rack_rect(i).center)
-            click(self.g, ACTION.center)
-            self.tick(9000)
+            while self.m.step < step:
+                if self.m.job:
+                    for i in answers(self.m.job)[0]:
+                        click(self.g, self.m.rack_rect(i).center)
+                click(self.g, ACTION.center)
+                self.tick(9000)
             self.assertEqual(self.m.step, step)
 
     def test_only_equal_rails_hold(self):
@@ -129,11 +135,14 @@ class BoardwalkTests(unittest.TestCase):
             self.g.update(20, 0)
         self.assertEqual(self.m.pos, (760, TOP[1]))
         self.assertEqual(self.m.cart, CART_START)  # the cart waits below
+        solve(self.g)
         self.act()
         self.assertEqual(self.m.step, ROPE)
 
     def test_letting_go_of_the_cart_is_safe(self):
         self.put(6, 4, 7, 3)
+        self.act()
+        solve(self.g)
         self.act()
         solve(self.g)
         keydown(self.g, pg.K_SPACE)
@@ -154,10 +163,15 @@ class BoardwalkTests(unittest.TestCase):
                          ('boardwalk', [[6, 4], []], 1))
         self.put(7, 3)
         for step in (RAILS, PIP, ROPE):
-            solve(self.g)
-            keydown(self.g, pg.K_SPACE)
-            while self.m.phase == 'roam':
-                self.g.update(20)
+            while self.m.step == step:
+                solve(self.g)
+                if self.m.job:  # the piles in place are kept too
+                    self.assertEqual(Scene(self.path).boardwalk.placed, self.m.placed)
+                keydown(self.g, pg.K_SPACE)
+                for _ in range(400):
+                    self.g.update(20)
+                    if self.m.phase != 'roam' or self.m.step > step:
+                        break
             g = Scene(self.path)
             self.assertEqual((g.mode, g.boardwalk.step), ('boardwalk', step+1))
             self.assertEqual(g.boardwalk.cart, self.m.cart)
@@ -226,6 +240,27 @@ class BoardwalkTests(unittest.TestCase):
                         if fits:  # closing the game now keeps the boards
                             self.g.save()
                             self.assertTrue(Scene(self.path).boardwalk.laid)
+
+    def test_the_cart_goes_as_far_as_it_is_pushed(self):
+        self.put(6, 4, 7, 3)
+        self.act()
+        solve(self.g)
+        self.act()
+        self.assertTrue(self.m.laid and not self.m.pushed)
+        for piles, top in (((4, 3), 408), ((7, 5), 578)):
+            self.put(*piles)
+            keydown(self.g, pg.K_SPACE)
+            while self.m.phase != 'slide':
+                self.g.update(20)
+            self.tick(1300)
+            self.assertAlmostEqual(self.m.cart, top, delta=3)
+            self.painter.draw(self.screen, self.g)
+            self.tick(2000)
+            self.assertEqual((self.m.cart, self.m.phase), (CART_START, 'roam'))
+            self.put(*piles)
+        self.put(7, 3)
+        self.act()
+        self.assertEqual((self.m.step, self.m.pushed, self.m.tries), (ROPE, False, 2))
 
 
 if __name__ == '__main__':

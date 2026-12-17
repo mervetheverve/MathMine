@@ -152,7 +152,7 @@ def pile_pointers(m):
         return rects, 'Click one to take it back'
     if m.tested and rects:
         return rects, 'Add one of these'
-    return rects, f'Click the {m.job.part}s'
+    return rects, f'Click the {m.job.parts()}'
 
 
 def pile_alert(m):
@@ -160,9 +160,8 @@ def pile_alert(m):
     if not m.choosing or not m.tested:
         return ''
     gap = m.total-m.job.need
-    many = 's' if abs(gap) > 1 else ''
-    return (f'{gap} {m.job.part}{many} too many!' if gap > 0 else
-            f'{-gap} more {m.job.part}{many} needed!')
+    parts = m.job.parts(abs(gap))
+    return f'{gap} {parts} too many!' if gap > 0 else f'{-gap} more {parts} needed!'
 
 
 def pile_sum(s, m, goal):

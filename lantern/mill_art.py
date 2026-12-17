@@ -7,8 +7,9 @@ import pygame as pg
 from pygame.draw import line, lines, circle, polygon, ellipse
 from .art import INK, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
 from .boardwalk import BUNDLES
-from .mill import (ACTIONS, CHANNEL, CRANK, DONE, GOALS, HOTSPOTS, KNOTS, LANDING, NEED, PADDLES,
-                   RADIUS, TIMES, TITLES, TOWLINE, UNLASH, WHEEL, WINCH, rope_point, slot_point)
+from .mill import (ACTIONS, CHANNEL, CRANK, DIAL, DONE, GOALS, HOTSPOTS, KNOTS, LANDING, NEED,
+                   PADDLES, RADIUS, SLUICE, TIMES, TITLES, TOWLINE, UNLASH, WHEEL, WINCH,
+                   dial_point, gauge_rect, rope_point, slot_point)
 from .site_art import (COLORS, FOAM, SHADES, WATER, actors, blink, cross, extra, frame, guide, laid,
                        pile_alert, pile_pointers, pile_sum, rack, river, sky, spotlight)
 
@@ -55,7 +56,10 @@ def channel(s, m, t):
     # Intake box, gate and its long handle.
     timber(s, 86, 164, 74, 16)
     box(s, INK, (140, 118, 20, 60), 3)
-    box(s, '#8f8ca6', (143, 120 if m.wet else 140, 14, 34), 2)
+    lift = 20 if m.wet else 0
+    if m.phase == 'stick':  # rises as far as it was turned, then drops
+        lift = round(20*min(1, m.total/m.job.need)*max(0, sin(pi*min(1, m.age/TIMES['stick']))))
+    box(s, '#8f8ca6', (143, 140-lift, 14, 34), 2)
     line(s, BROWN, (150, 178), (150, 280), 4)
     box(s, GOLD, (142, 274, 16, 8), 3)
     boards = laid(m) if m.step == CHANNEL else [1, 1, 1, 2, 2]
@@ -208,25 +212,70 @@ def towline(s, m, t):
     circle(s, '#8f8ca6', PULLEY, 6)
 
 
+def mark(s, m, r, i, marks, t, number=True):
+    """One numbered space on a line the child is measuring."""
+    box(s, INK, r.inflate(4, 4), 4)
+    if i < len(marks):
+        box(s, COLORS[marks[i]], r, 3)
+    else:
+        box(s, GOLD if blink(m, t) else '#c9b58a', r, 3)
+    if number:
+        text(s, i+1, r.centerx, r.centery-1, 14, INK if i >= len(marks) else IVORY)
+    if extra(m, i):
+        cross(s, *r.center, 6)
+
+
 def distance(s, m, t):
     """The bank is a number line: one space for each pull of the winch."""
     if m.step != WINCH or not m.choosing:
         return
-    x, size = LANDING
-    pulls = laid(m)
-    end = x+size*NEED[WINCH]
+    pulls, job = laid(m), m.job
+    end = LANDING[1]
     line(s, INK, (end, 440), (end, 396), 6)
     polygon(s, INK, [(end, 392), (end+32, 403), (end, 416)])
     polygon(s, GOLD, [(end+3, 397), (end+25, 403), (end+3, 411)])
-    for i in range(max(NEED[WINCH], min(12, len(pulls)))):
-        r = pg.Rect(x+size*i+2, 429, size-4, 14)
-        box(s, INK, r.inflate(4, 4), 4)
-        if i < len(pulls):
-            box(s, COLORS[pulls[i]], r, 3)
-            if extra(m, i):
-                cross(s, *r.center, 6)
-        else:
-            box(s, GOLD if blink(m, t) else '#c9b58a', r, 3)
+    for i in range(job.start-1, max(job.need, len(pulls))):
+        r = m.space_rect(i)
+        if r.right < 770:
+            mark(s, m, r, i, pulls, t)
+
+
+def gauge(s, m, t):
+    """How far the gate is up. It opens at the top mark."""
+    if m.step != SLUICE or not m.choosing:
+        return
+    turns = laid(m)
+    for i in range(max(m.job.need, len(turns))):
+        mark(s, m, gauge_rect(i), i, turns, t)
+
+
+def dial(s, m, t):
+    """Turns of the lathe."""
+    turning = m.phase == 'lathe'
+    if not turning and (m.step != CRANK or not m.choosing):
+        return
+    x, y = DIAL
+    circle(s, INK, DIAL, 62)
+    circle(s, '#4b3a4e', DIAL, 58)
+    if turning:  # the turns that were just worked out
+        need = 10 if m.step > CRANK else 8
+        turns, angle = [1]*need, m.age/90
+    else:
+        need, turns = m.job.need, laid(m)
+        angle = .2*sin(m.age/40) if m.phase == 'jam' else 0
+    for i in range(max(need, len(turns))):
+        at = dial_point(i, need)
+        lit = i >= len(turns) and blink(m, t)
+        circle(s, INK, at, 11)
+        circle(s, COLORS[turns[i]] if i < len(turns) else GOLD if lit else '#272039', at, 8)
+        circle(s, IVORY, at, 8, 1)
+        if not turning and extra(m, i):
+            cross(s, *at, 6)
+    tip = x+28*sin(angle), y-28*cos(angle)
+    line(s, INK, DIAL, tip, 10)
+    line(s, '#c9c6da', DIAL, tip, 5)
+    circle(s, INK, tip, 9)
+    circle(s, '#d8674f', tip, 6)
 
 
 def part(m):
@@ -325,6 +374,8 @@ def draw(s, g, painter):
     raft(s, m, t)
     towline(s, m, t)
     distance(s, m, t)
+    gauge(s, m, t)
+    dial(s, m, t)
     millwright(s, t)
     actors(s, g, m, painter, t, m.phase in ('reseat', 'seat', 'unlash'))
     if m.phase in ('seat', 'reseat', 'unlash') and not g.reduced:
@@ -341,7 +392,7 @@ def status(m):
     if m.phase == 'tow':
         return 'The wheel winds in the rope!'
     if m.phase == 'lathe':
-        return 'The millwright makes a crank.'
+        return 'Round it goes! The crank is done.' if m.step > CRANK else 'The first cut is made!'
     return GOALS[m.step]
 
 
@@ -370,11 +421,18 @@ def mill_overlay(s, g, button):
     if m.step == DONE and m.phase == 'roam':
         panel(s, (672, 12, 66, 44))
         crank(s, 704, 40)
-    if not pile_sum(s, m, GOALS[m.step]):
+    goal = GOALS[m.step]
+    if m.job and m.job.start:
+        goal = {SLUICE: 'The gate is at {}. How many more?',
+                WINCH: 'The raft is at {}. How many pulls?',
+                CRANK: '{} turns done. How many more?'}[m.step].format(m.job.start)
+    if not pile_sum(s, m, goal):
         text(s, status(m), 278, 566, 18)
     if not m.job and m.step < DONE:  # where this job happens
-        spot = pg.Rect(706, 250, 70, 80) if m.step == CRANK else HOTSPOTS[m.step]
-        spotlight(s, spot, blink(m, t))
+        spotlight(s, HOTSPOTS[m.step], blink(m, t))
     rects, words = pointers(m)
     if rects:
-        guide(s, t, rects, words, (20, 246))
+        if m.step == SLUICE:  # keep the gauge clear
+            guide(s, t, rects, words, (m.rack_rect(3).right+42, 313), False)
+        else:
+            guide(s, t, rects, words, (20, 246))

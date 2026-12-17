@@ -1,9 +1,10 @@
-"""F4: build two equal ramp rails, lay the steps, mend the walkway, roll the cart.
+"""F4: build two equal ramp rails, lay the steps, push the cart up, mend the walkway.
 
 State and clock only. The four bundles fill both rails, so one wrong pairing
 leaves one rail short and the other long. The steps and the walkway are partly
 there already, so the child works out how many are missing.
 """
+from math import pi, sin
 import pygame as pg
 from .piles import Job, Piles
 from .site import whole
@@ -13,6 +14,9 @@ LENGTH = 10
 BUNDLES = ((6, 7, 4, 3), (9, 6, 1, 4), (8, 3, 2, 7))  # one row for each set of numbers
 STEPS = (Job(10, (4, 5, 2, 3), 'step', 4), Job(10, (5, 4, 3, 1), 'step', 3),
          Job(10, (4, 2, 3, 3), 'step', 5))
+# One push moves the cart one step.
+PUSHES = (Job(10, (7, 4, 3, 5), 'push'), Job(10, (6, 2, 5, 4), 'push'),
+          Job(10, (8, 5, 2, 3), 'push'))
 WALKWAY = (Job(8, (4, 2, 1, 3), 'board', 3), Job(8, (5, 3, 1, 4), 'board', 2),
            Job(8, (3, 1, 2, 5), 'board', 4))
 FOOT, TOP = (170, 424), (510, 262)  # the ramp runs between these points
@@ -21,10 +25,10 @@ SPOTS = ((112, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
 CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
 ACTIONS = ('Fasten the rails', 'Roll the cart', 'Roll the cart', 'To the houses')
 GOALS = ('Click planks to make two rails, 10 long.',
-         'Steps done! Roll the cart up.',
+         'The ramp is 10 steps long.',
          'Walkway mended! Roll the cart across.',
          'The wood is at both houses!')
-TIMES = dict(tilt=1700, rise=1500, unload=900)
+TIMES = dict(tilt=1700, slide=2600, rise=1500, unload=900)
 OFFSETS = (4, -52)  # the front and back rails while they are being built
 CART_START = 118
 
@@ -71,7 +75,7 @@ class Boardwalk(Piles):
     spots, causes, times = SPOTS, CAUSES, TIMES
     proud = ('rise', 'unload')
     rack_at = 24, 466
-    misses = ('tilt',)
+    misses = ('tilt', 'slide')
 
     def __init__(self):
         super().__init__()
@@ -79,18 +83,21 @@ class Boardwalk(Piles):
         self.active = 0        # the rail the next bundle goes to
         self.tries = 0
         self.last_rails = None
-        self.laid = False  # this step's boards are in, so the cart can roll
+        self.laid = False    # this step's boards are in
+        self.pushed = False  # the pushes up the ramp are worked out
         self.cart = CART_START
         self.rolling = False
 
     def record(self):
         return dict(step=self.step, rails=self.rails, tries=self.tries, placed=self.placed,
-                    laid=self.laid)
+                    laid=self.laid, pushed=self.pushed)
 
     @property
     def job(self):
         if self.step in (PIP, ROPE) and not self.laid:
             return (STEPS if self.step == PIP else WALKWAY)[self.variant]
+        if self.step == PIP and not self.pushed:
+            return PUSHES[self.variant]
 
     @property
     def open(self):
@@ -112,6 +119,7 @@ class Boardwalk(Piles):
             raise ValueError
         self.rails, self.tries = [r.copy() for r in rails], tries
         self.laid = data.get('laid') is True and self.step in (PIP, ROPE)
+        self.pushed = data.get('pushed') is True and self.laid and self.step == PIP
         self.restore_piles(data)
         if self.step > RAILS and self.totals != [LENGTH, LENGTH]:
             raise ValueError
@@ -256,11 +264,16 @@ class Boardwalk(Piles):
                 g.save()
         elif self.step == DONE:
             g.sites['homes'].enter(g)
-        elif self.job and not self.fits(g, 'tilt'):
+        elif self.job and not self.fits(g, 'slide' if self.step == PIP and self.laid else 'tilt'):
             pass
+        elif self.step == PIP and not self.laid:
+            self.laid = True
+            self.clear()
+            g.cue('correct')
+            g.save()
         elif not self.rolling:
             if self.job:
-                self.laid = True
+                self.laid, self.pushed = True, self.step == PIP
                 self.clear()
                 g.cue('wood')
                 g.save()
@@ -268,7 +281,7 @@ class Boardwalk(Piles):
             self.facing = 0
             self.destination = self.spots[self.step]
         else:
-            self.rolling = self.laid = False
+            self.rolling = self.laid = self.pushed = False
             self.finish(g, 'unload', 'wood')
             self.cart = self.parked
 
@@ -277,6 +290,18 @@ class Boardwalk(Piles):
             return max(40, min(470, x)), max(404, min(428, y))
         x = max(40, min(590 if self.step == ROPE and self.job else 760, x))
         return x, path(x)
+
+    def update(self, g, dt, direction):
+        before = self.phase
+        super().update(g, dt, direction)
+        if self.phase == 'slide':  # goes as far as it was pushed, then rolls back
+            reach = FOOT[0]+min(LENGTH+2, self.total)*(TOP[0]-FOOT[0])/LENGTH
+            p = max(0, sin(pi*min(1, self.age/TIMES['slide'])))
+            self.cart = CART_START+(reach-CART_START)*p
+            self.pos, self.facing = (self.cart-38, path(self.cart-38)), 0
+        elif before == 'slide':
+            self.cart = self.parked
+            self.pos = self.cart-38, path(self.cart-38)
 
     def travel(self, g, dt, direction):
         if direction is not None:
