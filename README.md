@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 11](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 12](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
 
@@ -46,7 +46,7 @@ The crossing saves to the chosen player. Escape opens sound, motion, replay and 
 
 ## The high boardwalk
 
-From the finished mill, go on to the landing. The houses are too high to reach. Put the raft's four bundles of planks on two rails so that both are 10 long. Click a bundle or press its number to place it or take it back. Click a rail or press Tab to choose where the next bundle goes. A wrong pairing leaves one rail short and one long, and costs nothing. Then work out how many of the ramp's 10 steps are missing, and how many of the walkway's 8 boards, and the cart rolls up to both houses.
+From the finished mill, go on to the landing. The houses are too high to reach. Put the raft's four bundles of planks on two rails so that both are 10 long. Click a bundle or press its number to place it or take it back. Click a rail or press Tab to choose where the next bundle goes. A wrong pairing leaves one rail short and one long, and costs nothing. Then work out how many of the ramp's steps are missing, how many pushes take the cart to the top, and how many boards the walkway needs.
 
 ## Two homes
 
