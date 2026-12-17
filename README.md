@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 12](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 13](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
 
@@ -30,7 +30,7 @@ The courtyard is a demo only. The bridge now leads to the old mill. Click the tr
 
 ## The old mill
 
-Cross the bridge and press Space. The village's boards are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then tie the snapped rope, work out how many turns open the sluice gate and how many pulls bring the raft to the landing, untie it, and work out the lathe turns that make the pump crank. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
+Cross the bridge and press Space. The village's house parts are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then tie the snapped rope, work out how many turns open the sluice gate and how many pulls bring the raft to the landing. The house parts are too heavy to carry, and the hoist beside the raft has no crank. Work out the lathe turns that make one, then how many turns lift the parts up and onto the cart. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
 
 ## The Lantern Crossing
 

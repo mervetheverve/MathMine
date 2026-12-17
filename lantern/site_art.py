@@ -68,13 +68,19 @@ def spotlight(s, r, lit):
 
 
 def chip(s, r, n):
-    """A chosen number. Clicking it takes it back."""
+    """A chosen number. Clicking it takes it back.
+
+    The badge on the corner points up at the piles. A cross beside the number read as "2 times".
+    """
     box(s, GOLD, r, 6)
     box(s, '#484565', r.inflate(-4, -4), 5)
-    text(s, n, r.x+r.w*.36, r.centery-1, min(21, r.h-3), GOLD)
-    x, y = r.right-10, r.centery
-    for d in (-3, 3):
-        line(s, '#ff8f78', (x-3, y-d), (x+3, y+d), 2)
+    text(s, n, r.centerx, r.centery-1, min(21, r.h-3), GOLD)
+    x, y = r.right-1, r.y+1
+    k = 9 if r.h > 24 else 7
+    circle(s, INK, (x, y), k)
+    circle(s, '#b8402f', (x, y), k-2)
+    polygon(s, IVORY, [(x-k//2, y), (x, y-k//2), (x+k//2, y)])
+    box(s, IVORY, (x-1, y, 3, k//2))
 
 
 def cross(s, x, y, size=9):

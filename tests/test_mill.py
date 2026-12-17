@@ -10,8 +10,8 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                   PYGAME_HIDE_SUPPORT_PROMPT='1')
 import pygame as pg
 
-from lantern.mill import (ACTIONS, CHANNEL, CRANK, DONE, MISS, PADDLES, TOWLINE, UNLASH,
-                          SLUICE, WINCH, gauge_rect, slot_point)
+from lantern.mill import (ACTIONS, CHANNEL, CRANK, DONE, HOIST, MISS, PADDLES, SLUICE,
+                          TOWLINE, WINCH, gauge_rect, hoist_rect, slot_point)
 from lantern.piles import chip_rect
 from solve import answers, solve
 from lantern.mill_art import alert, pointers
@@ -70,23 +70,23 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.step, PADDLES)
         self.put(4, 4)
         self.act()
-        for step in (*range(TOWLINE, DONE), CRANK):
+        for step in range(TOWLINE, DONE):
             self.assertEqual(self.m.step, step)
             solve(self.g)
             self.act()
-        self.assertEqual((self.m.step, self.m.tries), (DONE, [0]*6))
+        self.assertEqual((self.m.step, self.m.tries), (DONE, [0]*7))
         self.act()
         self.assertEqual(self.g.mode, 'boardwalk')
 
     def test_whole_job_by_mouse(self):
         while self.m.step < DONE:
-            before = self.m.step, self.m.cut
+            before = self.m.step
             if self.m.job:
                 for i in answers(self.m.job)[0]:
                     click(self.g, self.m.rack_rect(i).center)
             click(self.g, ACTION.center)
             self.tick(9000)
-            self.assertNotEqual((self.m.step, self.m.cut), before)
+            self.assertEqual(self.m.step, before+1)
 
     def test_every_set_that_fits_works(self):
         for step in MISS:
@@ -98,20 +98,20 @@ class MillTests(unittest.TestCase):
                             self.m.toggle(self.g, i)
                         fits = piles in answers(self.m.job)
                         self.m.work(self.g)
-                        self.assertEqual(self.m.step > step or self.m.cut, fits)
+                        self.assertEqual(self.m.step > step, fits)
 
     def test_a_miss_costs_nothing_and_counts_once(self):
         self.put(3, 1)
         for _ in range(2):
             self.act()
-        self.assertEqual((self.m.step, self.m.groups, self.m.tries), (CHANNEL, [3, 1], [1, 0, 0, 0, 0, 0]))
+        self.assertEqual((self.m.step, self.m.groups, self.m.tries), (CHANNEL, [3, 1], [1, 0, 0, 0, 0, 0, 0]))
         self.assertTrue(self.m.tested)
         keydown(self.g, pg.K_BACKSPACE)
         self.assertEqual(self.m.groups, [3])
         self.assertFalse(self.m.tested)
         self.put(2)
         self.act()
-        self.assertEqual((self.m.step, self.m.tries), (PADDLES, [1, 0, 0, 0, 0, 0]))
+        self.assertEqual((self.m.step, self.m.tries), (PADDLES, [1, 0, 0, 0, 0, 0, 0]))
 
     def test_a_wrong_try_says_so_in_big_letters(self):
         """Gabe opened the sluice on 4 + 3 and could not tell why nothing turned."""
@@ -195,14 +195,14 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.groups, [5])
         self.assertEqual(len(pointers(self.m)[0]), 3)
         self.tick(4000)
-        self.assertEqual(self.m.tries, [0]*6)  # and is never a test
+        self.assertEqual(self.m.tries, [0]*7)  # and is never a test
 
     def test_bottom_bar_never_runs_into_the_button(self):
         self.assertLess(chip_rect(3, 1).right+44, ACTION.x)
 
     def test_nothing_chosen_shows_the_gap_without_a_miss(self):
         self.act()
-        self.assertEqual((self.m.step, self.m.tries, self.m.phase), (CHANNEL, [0]*6, 'roam'))
+        self.assertEqual((self.m.step, self.m.tries, self.m.phase), (CHANNEL, [0]*7, 'roam'))
         self.assertTrue(self.m.hinting)
 
     def test_beetle_hints_after_waiting_and_stops_on_input(self):
@@ -226,16 +226,14 @@ class MillTests(unittest.TestCase):
                 self.g.update(20)
             # Closing the game now keeps the finished step.
             resumed = Scene(self.path)
-            self.assertEqual((resumed.mode, resumed.mill.step, resumed.mill.cut),
-                             ('mill', self.m.step, self.m.cut))
-            self.assertTrue(self.m.step == step+1 or self.m.cut)
-            self.assertEqual(resumed.mill.raft[0], 600 if step+1 >= UNLASH else 150)
-            self.tick(4000)
+            self.assertEqual((resumed.mode, resumed.mill.step), ('mill', step+1))
+            self.assertEqual(resumed.mill.raft[0], 600 if step+1 >= CRANK else 150)
+            self.tick(5000)
 
     def test_bad_or_older_save(self):
         self.assertEqual(Scene().mill.step, CHANNEL)
         for mill in ([], dict(step=99), dict(step=True), dict(placed=[7]), dict(placed=[1, 1]),
-                     dict(step=UNLASH, placed=[0]), dict(tries=[1])):
+                     dict(step=DONE, placed=[0]), dict(tries=[1])):
             with self.subTest(mill=mill):
                 text = json.dumps(dict(CROSSED, mill=mill))
                 self.path.write_text(text, encoding='utf-8')
@@ -283,7 +281,7 @@ class MillTests(unittest.TestCase):
         self.assertTrue(self.g.reduced)
         self.put(5, 3)
         self.act()
-        self.assertEqual((self.m.step, self.m.phase), (UNLASH, 'roam'))
+        self.assertEqual((self.m.step, self.m.phase), (CRANK, 'roam'))
         click(self.g, RETURN.center)
         self.assertEqual(self.g.mode, 'field')
 
@@ -307,29 +305,55 @@ class MillTests(unittest.TestCase):
 
     def test_older_save_with_two_counts(self):
         self.g.restore(dict(CROSSED, site='mill', mill=dict(step=WINCH, placed=[], tries=[2, 4])))
-        self.assertEqual(self.m.tries, [2, 4, 0, 0, 0, 0])
+        self.assertEqual(self.m.tries, [2, 4, 0, 0, 0, 0, 0])
 
-    def test_the_crank_takes_two_problems(self):
-        self.jump(CRANK)
-        self.assertEqual(self.m.job.need, 8)
+    def test_the_crank_lifts_the_house_parts(self):
+        """Gabe could see no reason to turn the crank."""
+        self.jump(HOIST)
+        for piles, top in (((5, 2), 7/8), ((5, 4), 1.07)):
+            self.put(*piles)
+            keydown(self.g, pg.K_SPACE)
+            while self.m.phase != 'drop':
+                self.g.update(20)
+            self.tick(1300)
+            self.assertAlmostEqual(self.m.load, top, delta=.02)
+            self.draw()
+            self.tick(2000)
+            self.assertEqual((self.m.load, self.m.step), (0, HOIST))
+            self.put(*piles)
         self.put(5, 3)
-        self.act()
-        self.assertEqual((self.m.step, self.m.cut, self.m.job.start), (CRANK, True, 4))
-        self.assertTrue(Scene(self.path).mill.cut)
-        self.put(5, 2)
-        self.act()
-        self.assertEqual((self.m.step, alert(self.m)), (CRANK, '1 turn too many!'))
-        self.put(2, 1)
-        self.act()
+        keydown(self.g, pg.K_SPACE)
+        while self.m.phase != 'load':
+            self.g.update(20)
+        heights = []
+        while self.m.phase == 'load':
+            self.g.update(20)
+            self.draw()
+            heights.append(self.m.load)
+        self.assertGreater(max(heights), .97)
+        self.assertAlmostEqual(heights[-1], self.m.load)  # it stays on the cart
         self.assertEqual(self.m.step, DONE)
 
+    def test_every_mill_step_is_a_problem(self):
+        """Gabe: none of these are tied to doing math."""
+        for step in range(DONE):
+            self.jump(step)
+            self.assertTrue(self.m.job, step)
+
+    def test_older_saves_land_on_a_step_that_makes_sense(self):
+        for old in (dict(step=5), dict(step=6, cut=True, placed=[0], tries=[0]*6), dict(step=7)):
+            self.g.restore(dict(CROSSED, site='mill', mill=old))
+            self.assertEqual(self.m.step, old['step'])
+            self.draw()
+
     def test_distances_can_be_clicked(self):
-        for step in (SLUICE, WINCH):
+        for step in (SLUICE, WINCH, HOIST):
             self.jump(step)
             first = self.m.job.start
             click(self.g, self.m.rack_rect(0).center)
-            at = (gauge_rect(first, self.m.job.need) if step == SLUICE else
-                  self.m.space_rect(first)).center
+            rect = {SLUICE: gauge_rect, HOIST: hoist_rect}.get(
+                step, lambda i, _: self.m.space_rect(i))
+            at = rect(first, self.m.job.need).center
             click(self.g, at)
             self.assertEqual(self.m.placed, [])
             click(self.g, at)

@@ -1,5 +1,20 @@
 # MathMine · Visual production handoff
 
+## 17 December 2026 | 13 | The crank has a job at the mill
+
+**What changed.** Gabe could see no reason to untie the raft or make a crank. Now the house parts on the raft are too heavy to carry, and the hoist beside it has an empty crank socket. The child makes the crank, it fits the hoist, and turning it lifts the parts onto the cart. Untying is no longer a step, so skip `raft.unlash` and `mill.crank_handover` in the animation list. This replaces the lathe row in entry 12. The route still has 18 problems.
+
+| Beat | Drawn by in `mill_art.py` | State to read |
+|---|---|---|
+| Empty socket blinks until the crank is made | `hoist` | `m.step == CRANK` |
+| The lathe turns, then the crank moves to the socket | `dial`, `hoist` | phases `jam` and `lathe` |
+| The parts go up one mark for each turn | `lifted`, `house_parts`, `lift_marks` | `m.load` (0 raft, 1 top), phase `drop` (too few or too many) |
+| Down onto the cart | `lifted`, `cart` | phase `load` |
+
+**Keep the four plank bundles on the raft.** The boardwalk uses them for the rails. Only the supports, roofs and family bundles go on the cart.
+
+**No × beside a number.** Gabe read "2×" as "2 times". A chosen number has a red badge with an up arrow on its corner (`chip` in `site_art.py`). The red crosses on extra parts in the scene stay.
+
 ## 17 December 2026 | 12 | Distances, turns and sums that grow
 
 **What changed.** Gabe's rule: anything with a measured distance or a number of turns is a problem. The route now has 18 problems. Sums also get harder as the child gets them right, up to 16, so **every count below can change during play**.

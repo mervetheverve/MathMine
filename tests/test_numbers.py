@@ -11,7 +11,7 @@ import pygame as pg
 from lantern.boardwalk import (BUNDLES, PUSHES, RAILS, STEPS, WALKWAY, bundle_rect,
                                pushes_for)
 from lantern.homes import FULL, roof_rows, LADDERS, ROOFS, STANDING, STOCK, SUPPORTS
-from lantern.mill import JOBS, LATHE, MISS
+from lantern.mill import JOBS, MISS
 from lantern.piles import TOP_LEVEL, Skill, harder
 from lantern.play import Painter, Scene, activate, keydown, overlay
 from lantern.site import VARIANTS
@@ -26,7 +26,7 @@ class NumbersTests(unittest.TestCase):
         cls.painter = Painter()
 
     def test_every_problem_is_fair(self):
-        jobs = [j for three in (*JOBS.values(), *LATHE, STEPS, PUSHES, WALKWAY, *ROOFS, *LADDERS)
+        jobs = [j for three in (*JOBS.values(), STEPS, PUSHES, WALKWAY, *ROOFS, *LADDERS)
                 for j in three]
         self.assertEqual(len(jobs), 14*VARIANTS)
         for job in jobs:

@@ -1,4 +1,4 @@
-"""F2 and F3: lay the channel, mend the wheel, tie the rope and pull the raft in.
+"""F2 and F3: mend the mill, pull the raft in and hoist the house parts onto a cart.
 
 State and clock only. Every quantity is a pile of real parts.
 """
@@ -7,7 +7,7 @@ import pygame as pg
 from .piles import Job, Piles
 from .site import whole
 
-(CHANNEL, PADDLES, TOWLINE, SLUICE, WINCH, UNLASH, CRANK, DONE) = range(8)
+(CHANNEL, PADDLES, TOWLINE, SLUICE, WINCH, CRANK, HOIST, DONE) = range(8)
 # One job for each set of numbers.
 JOBS = {
     CHANNEL: (Job(5, (2, 4, 3, 1), 'board'), Job(5, (3, 4, 2, 3), 'board'),
@@ -19,44 +19,49 @@ JOBS = {
     SLUICE: (Job(7, (4, 3, 2, 1), 'turn', 2), Job(7, (5, 4, 2, 1), 'turn', 1),
              Job(7, (3, 2, 1, 2), 'turn', 3)),
     WINCH: (Job(10, (5, 3, 2, 4), 'pull', 2), Job(10, (4, 6, 3, 2), 'pull', 3),
-            Job(10, (6, 4, 3, 2), 'pull', 1))}
-# The crank is cut on the lathe, then finished.
-LATHE = ((Job(8, (5, 4, 3, 2), 'turn'), Job(8, (6, 3, 1, 2), 'turn'), Job(8, (7, 3, 4, 1), 'turn')),
-         (Job(10, (5, 2, 3, 1), 'turn', 4), Job(10, (4, 3, 2, 1), 'turn', 5),
-          Job(10, (6, 4, 3, 2), 'turn', 3)))
+            Job(10, (6, 4, 3, 2), 'pull', 1)),
+    CRANK: (Job(10, (5, 2, 3, 1), 'turn', 4), Job(10, (4, 3, 2, 1), 'turn', 5),
+            Job(10, (6, 4, 3, 2), 'turn', 3)),
+    HOIST: (Job(8, (5, 4, 3, 2), 'turn'), Job(8, (6, 3, 1, 2), 'turn'),
+            Job(8, (7, 3, 4, 1), 'turn'))}
 SLOTS = 8  # paddles on the wheel
 # The channel and the wheel are fixed sizes. The rest grow with the player.
-GROWS = {TOWLINE: ('rope', 0), SLUICE: ('gate', 1), WINCH: ('raft', 2)}
+# Each has a save key, a place in the list of sums and the biggest total that fits.
+GROWS = {TOWLINE: ('rope', 0, 16), SLUICE: ('gate', 1, 16), WINCH: ('raft', 2, 16),
+         CRANK: ('crank', 3, 16), HOIST: ('hoist', 4, 12)}
 # What a wrong try looks like, in the order the tries are saved.
 MISS = {CHANNEL: 'spill', PADDLES: 'loose', TOWLINE: 'snap', WINCH: 'drift', SLUICE: 'stick',
-        CRANK: 'jam'}
+        CRANK: 'jam', HOIST: 'drop'}
 # Where the hero stands to work on each step.
-SPOTS = ((128, 424), (470, 424), (565, 424), (128, 424), (655, 424), (600, 492), (690, 424),
-         (690, 424))
+SPOTS = ((128, 424), (470, 424), (565, 424), (128, 424), (580, 424), (728, 424), (728, 424),
+         (728, 424))
 # What the beetle lands on when the child is stuck.
-CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (650, 310), (600, 460), (735, 300),
-          (735, 300))
+CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (545, 330), (735, 300), (700, 385),
+          (700, 385))
 ACTIONS = ('Open the sluice', 'Fasten paddles', 'Tie the rope', 'Open the sluice',
-           'Pull the winch', 'Untie the raft', 'Make a crank', 'To the landing')
+           'Pull the winch', 'Make a crank', 'Turn the crank', 'To the landing')
 GOALS = ('Click boards to fill all 5 gaps.', 'Click paddles to fill all 8 slots.',
-         'The rope snapped! Fill all {} gaps.', '', '', 'The boards are here! Untie the raft.',
-         'Turn the lathe {} times to cut a crank.', 'You got the boards and a pump crank!')
+         'The rope snapped! Fill all {} gaps.', '', '', '',
+         'It takes {} turns to reach the top.', 'The house parts are on the cart!')
 TITLES = ('Bring water to the wheel', 'Give the wheel 8 paddles', 'Tie the raft to the winch',
-          'Turn the gate up to {}', 'Pull the raft to the landing',
-          'Bring the boards ashore', 'Cut a crank for the pump', 'Bring the boards ashore')
+          'Open the gate to turn the wheel', 'Pull the house parts ashore',
+          'Make a crank for the hoist', 'Lift the parts onto the cart', 'Take the cart to the landing')
 TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, snap=1100, reseat=500, start=1200,
-             stick=1500, tow=3800, drift=3000, jam=1200, unlash=900, lathe=1500)
+             stick=1500, tow=3800, drift=3000, jam=1200, lathe=2600, drop=2600,
+             load=4200)
 # The phase and sound that follow each finished step.
 RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'chime'),
-           ('tow', 'select'), ('unlash', 'wood'), ('lathe', 'wood'))
+           ('tow', 'select'), ('lathe', 'wood'), ('load', 'wood'))
 SECTION = 46                        # length of one board in the channel, from x = 160
 WHEEL, RADIUS = (405, 268), 84
 GATE = pg.Rect(128, 118, 34, 162)
 HOTSPOTS = (GATE, pg.Rect(318, 180, 174, 174), pg.Rect(535, 225, 100, 200), GATE,
-            pg.Rect(625, 290, 50, 75), pg.Rect(535, 440, 130, 90), pg.Rect(680, 160, 120, 190),
+            pg.Rect(520, 300, 52, 78), pg.Rect(680, 160, 120, 190), pg.Rect(608, 296, 110, 184),
             pg.Rect(0, 0, 0, 0))
 LANDING = 150, 600  # where the raft starts and where it lands
 DIAL = 741, 262
+RISE = 132  # how far the hoist lifts
+CART = 93/RISE  # height of the cart on the bank
 KNOTS = (705, 440), (606, 276)  # the snapped rope ran from the pulley to the winch
 
 
@@ -83,6 +88,12 @@ def gauge_rect(i, need):
     return pg.Rect(114, round(266-tall*i), 22, round(tall)-2)
 
 
+def hoist_rect(i, need):
+    """Marks up the hoist's post, one for each turn of the crank."""
+    tall = RISE/need
+    return pg.Rect(667, round(478-(i+1)*tall), 22, round(tall)-2)
+
+
 def dial_point(i, need):
     """Turns of the lathe go around the dial. Extra ones lie on the grass."""
     if i >= need:
@@ -95,26 +106,25 @@ class Mill(Piles):
     name = 'mill'
     last = DONE
     spots, causes, times = SPOTS, CAUSES, TIMES
-    proud = ('tow', 'unlash', 'lathe')
+    proud = ('tow', 'lathe', 'load')
     misses = tuple(MISS.values())
 
     def __init__(self):
         super().__init__()
         self.tries = [0]*len(MISS)  # different wrong tries at each problem
-        self.cut = False  # the lathe has made the first cut
         self.angle = self.drum = 0.0
 
     @property
     def job(self):
-        if self.step == CRANK:
-            return self.lathe(self.cut)
         if self.step in JOBS:
-            job = JOBS[self.step][self.variant]
-            return self.pick(GROWS[self.step][0], job, GROWS[self.step][1]) if (
-                self.step in GROWS) else job
+            return self.job_at(self.step)
 
-    def lathe(self, second):
-        return self.pick(('cut', 'crank')[second], LATHE[second][self.variant], 3+second)
+    def job_at(self, step):
+        job = JOBS[step][self.variant]
+        if step not in GROWS:
+            return job
+        key, order, most = GROWS[step]
+        return self.pick(key, job, order, most)
 
     def missed(self):
         super().missed()
@@ -122,15 +132,14 @@ class Mill(Piles):
 
     def record(self):
         return dict(step=self.step, placed=self.placed, tries=self.tries,
-                    cut=self.cut, levels=self.levels)
+                    levels=self.levels)
 
     def restore(self, data):
         super().restore(data)
-        self.cut = data.get('cut') is True and self.step >= CRANK
         self.restore_levels(data)
         self.restore_piles(data)
         tries = data.get('tries', [0, 0])
-        if not isinstance(tries, list) or len(tries) not in (2, 4, len(MISS)) or not all(
+        if not isinstance(tries, list) or len(tries) not in (2, 4, 6, len(MISS)) or not all(
                 whole(n, 10**6) for n in tries):
             raise ValueError
         self.tries = tries+[0]*(len(MISS)-len(tries))  # older saves had fewer problems
@@ -156,7 +165,22 @@ class Mill(Piles):
             job = self.job
             far = (self.total-job.start)/(job.need-job.start)
             return min(1.22, far)*max(0, sin(pi*min(1, self.age/TIMES['drift'])))
-        return float(self.step >= UNLASH)
+        return float(self.step >= CRANK)
+
+    @property
+    def load(self):
+        """Height of the house parts: 0 on the raft, 1 at the top of the hoist."""
+        p = min(1, self.age/TIMES[self.phase]) if self.phase in ('load', 'drop') else 1
+        if self.phase == 'drop':  # as high as it was cranked, then back down
+            return min(1.07, self.total/self.job.need)*max(0, sin(pi*p))
+        if self.step < DONE:
+            return 0.0
+        # All the way up, a short wait, then down onto the cart.
+        return p/.55 if p < .55 else 1-(1-CART)*max(0, min(1, (p-.65)/.3))
+
+    @property
+    def cranking(self):
+        return self.phase == 'drop' or self.phase == 'load' and self.age < TIMES['load']*.55
 
     @property
     def raft(self):
@@ -168,12 +192,6 @@ class Mill(Piles):
             g.sites['boardwalk'].enter(g)
         elif not self.job or self.fits(g, MISS[self.step]):
             self.clear()
-            if self.step == CRANK and not self.cut:
-                self.cut = True
-                self.begin('lathe')
-                g.cue('wood')
-                g.save()
-                return
             self.finish(g, *RESULTS[self.step])
 
     def space_rect(self, i):
@@ -184,11 +202,12 @@ class Mill(Piles):
 
     def place_at(self, p):
         x, y = p
-        if self.step in (SLUICE, WINCH):
+        if self.step in (SLUICE, WINCH, HOIST):
             need = self.job.need
+            rect = {SLUICE: gauge_rect, HOIST: hoist_rect}.get(
+                self.step, lambda i, _: self.space_rect(i))
             return next((i for i in range(self.job.start, max(need, self.total))
-                         if (gauge_rect(i, need) if self.step == SLUICE else
-                             self.space_rect(i)).collidepoint(p)), None)
+                         if rect(i, need).collidepoint(p)), None)
         if self.step == CHANNEL:
             i = int((x-160)//SECTION)
             return i if 140 <= y <= 192 and 0 <= i < max(5, self.total) else None
@@ -207,7 +226,7 @@ class Mill(Piles):
             return True
         if not HOTSPOTS[self.step].collidepoint(p):
             return False
-        if self.step in (PADDLES, TOWLINE, CRANK):
+        if self.step in (PADDLES, TOWLINE, CRANK, HOIST):
             self.nudge()
         else:
             self.visit()
@@ -215,7 +234,7 @@ class Mill(Piles):
 
     def ground(self, x, y):
         """The raft is ground once it has docked."""
-        if self.step >= UNLASH and self.phase != 'tow' and 548 <= x <= 652 and y > 428:
+        if self.step >= CRANK and self.phase != 'tow' and 548 <= x <= 652 and y > 428:
             return x, min(496, y)
         return super().ground(x, y)
 

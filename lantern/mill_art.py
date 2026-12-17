@@ -5,11 +5,11 @@ Positions and timing come from mill.py. Nothing here changes the game.
 from math import sin, cos, pi, tau
 import pygame as pg
 from pygame.draw import line, lines, circle, polygon, ellipse
-from .art import INK, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
+from .art import INK, IVORY, GOLD, BROWN, LIGHT, box, text, timber, star
 from .boardwalk import BUNDLES
-from .mill import (ACTIONS, CHANNEL, CRANK, DIAL, DONE, GOALS, HOTSPOTS, KNOTS, LANDING,
-                   PADDLES, RADIUS, SLUICE, TIMES, TITLES, TOWLINE, UNLASH, WHEEL, WINCH,
-                   dial_point, gauge_rect, rope_point, slot_point)
+from .mill import (ACTIONS, CHANNEL, CRANK, DIAL, DONE, GOALS, HOIST, HOTSPOTS, KNOTS, LANDING,
+                   PADDLES, RADIUS, RISE, SLUICE, TIMES, TITLES, TOWLINE, WHEEL, WINCH,
+                   dial_point, gauge_rect, hoist_rect, rope_point, slot_point)
 from .site_art import (COLORS, FOAM, SHADES, WATER, actors, blink, cross, extra, frame, guide, laid,
                        pile_alert, pile_pointers, pile_sum, rack, river, sky, spotlight)
 
@@ -168,12 +168,12 @@ def winch(s, m):
     for i in range(3):
         a = m.drum+i*tau/3
         circle(s, LIGHT, (LARGE[0]+9*cos(a), LARGE[1]+9*sin(a)), 3)
-    tip = (668, 304) if m.phase in ('tow', 'drift') else (636, 304)
-    line(s, INK, (652, 350), tip, 9)
-    line(s, '#8f8ca6', (652, 350), tip, 4)
+    tip = (562, 316) if m.phase in ('tow', 'drift') else (530, 316)
+    line(s, INK, (546, 364), tip, 9)
+    line(s, '#8f8ca6', (546, 364), tip, 4)
     circle(s, INK, tip, 9)
     circle(s, GOLD if m.step == WINCH else '#d8674f', tip, 7)
-    box(s, INK, (640, 344, 24, 16), 4)
+    box(s, INK, (534, 358, 24, 16), 4)
 
 
 def rope(s, points, sag):
@@ -207,7 +207,7 @@ def towline(s, m, t):
                      12 if m.step == TOWLINE and blink(m, t) else 2)
             if m.step == TOWLINE and extra(m, i):
                 cross(s, px, py, 6)
-    else:
+    elif m.step < CRANK or m.phase == 'tow':  # the winch lets go once the raft is in
         rope(s, [(LARGE[0]+18, LARGE[1]+8), PULLEY, ring], 0 if m.phase in ('tow', 'drift') else 10)
     circle(s, INK, PULLEY, 10)
     circle(s, '#8f8ca6', PULLEY, 6)
@@ -261,7 +261,7 @@ def dial(s, m, t):
     circle(s, INK, DIAL, 62)
     circle(s, '#4b3a4e', DIAL, 58)
     if turning:  # the turns that were just worked out
-        need = m.lathe(m.step > CRANK).need
+        need = m.job_at(CRANK).need
         turns, angle = [1]*need, m.age/90
     else:
         need, turns = m.job.need, laid(m)
@@ -311,6 +311,12 @@ def raft(s, m, t):
     for j, n in enumerate(BUNDLES[m.variant]):
         for i in range(n):
             box(s, '#ffcd70' if j % 2 else '#e99543', (x-58+j*18, y-12-i*4, 15, 3))
+    if not m.load:
+        house_parts(s, x, y)
+
+
+def house_parts(s, x, y):
+    """Seven supports, two roofs and two family bundles. x, y is the raft under them."""
     for i in range(7):
         box(s, '#a86a3a', (x+15+i*4, y-28, 3, 24))
     for i in range(2):
@@ -319,10 +325,62 @@ def raft(s, m, t):
         polygon(s, '#44ad8b', [(cx-6, y-31), (cx, y-39), (cx+6, y-31)])
         circle(s, INK, (x+52, y-4-i*17), 9)
         circle(s, ('#f37344', '#67d4ac')[i], (x+52, y-4-i*17), 7)
-    if m.step <= UNLASH:
-        for dx in (-34, 2):
-            line(s, INK, (x+dx-18, y-2), (x+dx+18, y-34), 5)
-            line(s, '#f9b846', (x+dx-18, y-2), (x+dx+18, y-34), 2)
+
+
+def hoist(s, m, t):
+    """A post with a mark for each turn. It cannot lift until it has a crank."""
+    timber(s, 666, 290, 24, 196, 1)
+    for w, color in ((14, INK), (8, '#a86a3a')):
+        line(s, color, (626, 298), (694, 298), w)
+    line(s, INK, (650, 302), (668, 322), 6)
+    circle(s, INK, (637, 302), 9)
+    circle(s, '#c9c6da', (637, 302), 5)
+    socket = 702, 392
+    line(s, INK, (686, 392), socket, 12)
+    needed = m.step == CRANK and (m.phase != 'roam' or blink(m, t))
+    circle(s, INK, socket, 12)
+    circle(s, GOLD if needed else '#4b3a4e', socket, 9)
+    circle(s, IVORY, socket, 9, 2)
+    if m.step == HOIST and m.phase == 'lathe':  # from the shed to the socket
+        p = max(0, min(1, (m.age/TIMES['lathe']-.5)/.4))
+        if p:
+            crank(s, 741+(718-741)*p, 262+(398-262)*p)
+    elif m.step >= HOIST:
+        crank(s, 718, 398, m.age/110 if m.cranking else 0)
+
+
+def cart(s, m):
+    """Rolls up while the raft comes in."""
+    x = 637+170*(1-m.tow) if m.phase != 'drift' else 900
+    line(s, INK, (x+30, 410), (x+44, 394), 5)
+    box(s, INK, (x-34, 404, 68, 16), 4)
+    box(s, '#a86a3a', (x-31, 407, 62, 10), 3)
+    for dx in (-20, 20):
+        circle(s, INK, (x+dx, 422), 10)
+        circle(s, '#c0883f', (x+dx, 422), 6)
+
+
+def lifted(s, m):
+    """The house parts on their way from the raft to the cart."""
+    if not m.load:
+        return
+    y = 492-RISE*m.load
+    if m.phase in ('load', 'drop') and (m.phase == 'drop' or m.age < TIMES['load']*.95):
+        line(s, INK, (637, 302), (637, y-52), 5)
+        line(s, '#f9b846', (637, 302), (637, y-52), 2)
+        for dx in (-24, 24):
+            line(s, '#f9b846', (637, y-52), (637+dx, y-26), 3)
+    house_parts(s, 600, round(y))
+
+
+def lift_marks(s, m, t):
+    if m.step != HOIST or not m.choosing:
+        return
+    turns = laid(m)
+    for i in range(max(m.job.need, len(turns))):
+        r = hoist_rect(i, m.job.need)
+        if r.y > 66:
+            mark(s, m, r, i, turns, t)
 
 
 def crank(s, x, y, angle=0):
@@ -340,17 +398,11 @@ def shed(s, m, t):
     box(s, INK, (706, 250, 70, 80), 4)
     box(s, '#ffd98a' if m.step >= WINCH else '#4b3a4e', (710, 254, 62, 72), 2)
     box(s, INK, (706, 318, 70, 12), 2)
-    if m.step == CRANK or m.phase == 'lathe':
-        turning = m.phase == 'lathe'
-        crank(s, 741, 304, t/40 if turning else 0)
-        for i in range(6 if turning else 0):
-            a = (m.age/400+i/6) % 1
-            box(s, LIGHT, (741+(i-3)*12*a, 310+20*a, 5, 2))
 
 
 def millwright(s, t):
     """Placeholder badger in a red apron, holding a wrench."""
-    x, y = 752, 424
+    x, y = 778, 424
     up = round(sin(t/430))
     ellipse(s, '#4f8038', (x-22, y-7, 44, 12))
     box(s, INK, (x-17, y-48-up, 34, 48), 10)
@@ -372,18 +424,23 @@ def draw(s, g, painter):
     falls(s, t)
     shed(s, m, t)
     winch(s, m)
+    if m.step > WINCH:
+        cart(s, m)
+    hoist(s, m, t)
     wheel(s, m, t)
     channel(s, m, t)
     rack(s, m, part(m))
     raft(s, m, t)
+    lifted(s, m)
     towline(s, m, t)
+    lift_marks(s, m, t)
     distance(s, m, t)
     gauge(s, m, t)
     dial(s, m, t)
     millwright(s, t)
-    actors(s, g, m, painter, t, m.phase in ('reseat', 'seat', 'unlash'))
-    if m.phase in ('seat', 'reseat', 'unlash') and not g.reduced:
-        x, y = {'seat': WHEEL, 'reseat': LARGE, 'unlash': m.raft}[m.phase]
+    actors(s, g, m, painter, t, m.phase in ('reseat', 'seat') or m.cranking)
+    if m.phase in ('seat', 'reseat') and not g.reduced:
+        x, y = {'seat': WHEEL, 'reseat': LARGE}[m.phase]
         p = m.age/TIMES[m.phase]
         for i in range(10):
             star(s, x+80*p*sin(i*2.4), y-20+70*p*cos(i*2.4), 6*(1-p))
@@ -394,9 +451,12 @@ def status(m):
     if m.phase == 'flow':
         return 'The channel works!' if m.age < 1200 else 'Next, give the water something to push.'
     if m.phase == 'tow':
-        return 'The wheel winds in the rope!'
+        return ('The wheel winds in the rope!' if m.age < 2600 else
+                'House parts! Too heavy to carry.')
     if m.phase == 'lathe':
-        return 'Round it goes! The crank is done.' if m.step > CRANK else 'The first cut is made!'
+        return 'The crank fits the hoist!'
+    if m.phase == 'load':
+        return 'Up it goes!' if m.load < 1 and m.cranking else 'Down onto the cart.'
     return ''
 
 
@@ -414,6 +474,8 @@ def alert(m):
                 'Water misses the wheel.')
     if gap and m.step == WINCH:
         return (f"{abs(gap)} pull{many} too {'many! It floats past.' if gap > 0 else 'few! It drifts back.'}")
+    if gap and m.step == HOIST:
+        return (f"{abs(gap)} turn{many} too {'many! It bumps the top.' if gap > 0 else 'few! It slides back down.'}")
     return pile_alert(m)
 
 
@@ -423,9 +485,6 @@ def mill_overlay(s, g, button):
     title = TITLES[m.step].format(m.job.need if m.job else '')
     frame(s, g, m, button, 'Bridge', title, ACTIONS[m.step],
           not m.job or bool(m.placed) and not m.tested, alert(m), not m.job)
-    if m.step == DONE and m.phase == 'roam':
-        panel(s, (672, 12, 66, 44))
-        crank(s, 704, 40)
     need = m.job.need if m.job else 0
     goal = GOALS[m.step].format(need)
     if m.job and m.job.start:
