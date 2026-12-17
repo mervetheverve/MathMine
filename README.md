@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 09](docs/art-direction/Handoff.md) before designing more levels or animation. The bridge and the old mill are the first two playable parts of World 1. The mill uses simple placeholder shapes. The other builds below are earlier prototypes.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 10](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
 
@@ -41,6 +41,14 @@ Cross the bridge and press Space. The village's boards are stuck on a raft acros
 Walk with arrows or WASD, or click the stones. Press Space or click the landing to build. In the tray, click stones or use arrows and Space. Select Build with Enter. On a miss, replace one stone and try again. Escape closes the tray or opens the pause menu. Choose a pennant, then walk all the way across.
 
 The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Replay adventure resets the bridge and the mill after confirmation. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
+
+## The high boardwalk
+
+From the finished mill, go on to the landing. The houses are too high to reach. Put the raft's four bundles of planks on two rails so that both are 10 long. Click a bundle or press its number to place it or take it back. Click a rail or press Tab to choose where the next bundle goes. A wrong pairing leaves one rail short and one long, and costs nothing. Then push the cart up to both houses.
+
+## Two homes
+
+Finish either house first. Click a house or press Tab to switch. Work out how many supports are missing, take that many from the pile, or press the number, and set them. The house leans if there are too few. Raise the roof, then fetch the family and walk them in. Their window lights up and their workshop opens.
 
 ## Design and production
 

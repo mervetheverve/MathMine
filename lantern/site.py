@@ -66,6 +66,14 @@ class Site:
     def animate(self, dt):
         """Move anything that keeps its own angle."""
 
+    @property
+    def spot(self):
+        return self.spots[self.step]
+
+    @property
+    def cause(self):
+        return self.causes[self.step]
+
     # Shared behavior.
     @property
     def age(self):
@@ -111,7 +119,7 @@ class Site:
     def visit(self):
         """Walk to the current job and do it."""
         if self.phase == 'roam':
-            self.destination, self.working = self.spots[self.step], True
+            self.destination, self.working = self.spot, True
 
     def key(self, g, k):
         self.stir()
@@ -151,7 +159,7 @@ class Site:
             self.phase = 'roam'
             self.stir()
         x, y = self.pos
-        target = self.causes[self.step] if self.hinting else (x-52, y-70)
+        target = self.cause if self.hinting else (x-52, y-70)
         follow = 1 if g.reduced else 1-.003**(dt/1000)
         self.beetle = tuple(a+follow*(b-a) for a, b in zip(self.beetle, target))
 

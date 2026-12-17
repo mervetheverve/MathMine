@@ -9,6 +9,7 @@ from .scene import Scene, ROOT, PARTS, TARGETS, near, feet
 from .court_art import court_overlay
 from .mill_art import mill_overlay
 from .boardwalk_art import boardwalk_overlay
+from .homes_art import homes_overlay
 
 KEYS = ((pg.K_RIGHT, pg.K_d), (pg.K_DOWN, pg.K_s),
         (pg.K_UP, pg.K_w), (pg.K_LEFT, pg.K_a))
@@ -139,7 +140,7 @@ def overlay(s, g):
         panel(s,(213,66,374,468) if paused else (192,185,416,235))
         text(s,'MathMine' if paused else 'Start over?',400,110 if paused else 222,32,GOLD)
         chapter = {'kingdom':'The Lantern Kingdom','mill':'The Old Mill',
-                   'boardwalk':'The High Boardwalk'}.get(
+                   'boardwalk':'The High Boardwalk','homes':'Two Homes'}.get(
             g.previous,'The Lantern Crossing')
         if g.demo:
             chapter = 'Preview (no saves)'
@@ -157,7 +158,7 @@ def overlay(s, g):
         return
     if g.mode == 'kingdom' or g.mode in g.sites:
         dict(kingdom=court_overlay, mill=mill_overlay,
-             boardwalk=boardwalk_overlay)[g.mode](s,g,button)
+             boardwalk=boardwalk_overlay, homes=homes_overlay)[g.mode](s,g,button)
         if g.save_error:
             text(s,'Progress could not be saved',400,81,17,GOLD,True)
         return

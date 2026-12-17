@@ -63,7 +63,7 @@ class BoardwalkTests(unittest.TestCase):
         self.assertEqual((self.m.step, self.m.tries), (DONE, 0))
         self.assertEqual(self.m.cart, PLOTS[1]-14)
         self.act()
-        self.assertEqual(self.g.mode, 'mill')
+        self.assertEqual(self.g.mode, 'homes')
 
     def test_whole_job_by_mouse(self):
         for n in (7, 3, 4, 6):

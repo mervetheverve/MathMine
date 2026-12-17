@@ -1,10 +1,29 @@
 # MathMine · Visual production handoff
 
+## 17 December 2026 | 10 | The boardwalk and homes work in simple shapes (F4 and F5)
+
+**What is playable.** The mill now leads to the high boardwalk, then to the two homes. On the boardwalk, the raft's bundles of 6, 7, 4 and 3 planks become two rails of ten, and the cart carries the roof kits and supports up. At the homes, the child picks either house, carries over the missing supports (2 + 3 and 3 + 4), raises the roof and walks the family in. The ferry is not built.
+
+**When to animate.** As with the mill in entry 09, Gabe plays each scene first. Then the F4 and F5 rows of [the World 1 animation list](../Campaign-Plan.md#world-1-animation-list) can start, plus the family walks. Do not animate the ferry rows yet.
+
+**Where to work.** Edit [boardwalk_art.py](../../lantern/boardwalk_art.py) and [homes_art.py](../../lantern/homes_art.py). The sky, river, hero and beetle are shared by all three scenes in [site_art.py](../../lantern/site_art.py). Leave `boardwalk.py`, `homes.py` and `site.py` alone: they own steps, saves, positions and timing.
+
+| Beat | Drawn by | State to read |
+|---|---|---|
+| `boardwalk.rail_build` | `rails`, `plank`, `ramp` | `m.groups`, `m.active`, phases `tilt` and `rise` |
+| `boardwalk.cart_roll` | `cart` | `m.cart` (position, also drives the wheels), phase `unload` |
+| `home.supports_fill` | `house`, `supports` | `m.carry`, `m.stages`, phases `lean` and `prop` |
+| `home.roof_place` | `house` | phase `roof` |
+| `family.walk_in`, `pip.walk_right` | `family`, `animal` | `m.families`, `m.leading`, phase `home` |
+| `home.pennant_move`, `home.workshop_open` | `flag`, `house` | phase `home` |
+
+**Keep readable.** Planks, gaps and supports must stay countable. Both rails must show where ten ends, so a short or long rail is obvious. The pennant currently jumps to the house with no travel motion.
+
 ## 16 December 2026 | 09 | The mill works in simple shapes (F2 and F3)
 
 **What is playable.** Cross the bridge and press Space. The child fills the channel, fits the paddles, resets the rope, opens the sluice, winches the raft in, unties it and receives the pump crank. The courtyard is now reachable only from its demo.
 
-**When to animate.** Gabe plays it once first, because the layout may still move. After that, the F2 and F3 rows of [the World 1 animation list](../Campaign-Plan.md#world-1-animation-list) can start, plus `millwright.idle`, `millwright.lever`, `millwright.lathe` and `beetle.hint`. F4, F5 and the ferry are not built, so do not animate them yet.
+**When to animate.** Gabe plays it once first, because the layout may still move. After that, the F2 and F3 rows of [the World 1 animation list](../Campaign-Plan.md#world-1-animation-list) can start, plus `millwright.idle`, `millwright.lever`, `millwright.lathe` and `beetle.hint`. For F4 and F5, see entry 10. The ferry is not built, so do not animate it yet.
 
 **Where to work.** Replace drawing functions in [lantern/mill_art.py](../../lantern/mill_art.py) one at a time and put sprites in `assets/lantern/`. Leave [lantern/mill.py](../../lantern/mill.py) alone: it owns steps, saves, positions and timing. Ask before changing a value in `TIMES`, `SPOTS` or `HOTSPOTS`.
 
@@ -16,7 +35,7 @@
 | `mill.towline_reseat`, `mill.towline_taut`, `mill.winch_disengage` | `winch`, `towline`, `rope` | `m.drum`, phases `reseat` and `tow` |
 | `mill.raft_tow`, `raft.unlash` | `raft` | `m.raft`, `m.tow`, phase `unlash` |
 | `millwright.lathe`, `mill.crank_handover` | `shed`, `crank`, `millwright` | phase `lathe` |
-| `beetle.hint` | `MillArt.actors` | `m.hinting` |
+| `beetle.hint` | `actors` in `site_art.py` | `m.hinting` |
 
 **Keep readable.** Each channel section and paddle must stay countable, with its pile's color. Gaps and empty slots need a clear outline. The path from the falls to the wheel, gears, drum, rope and raft must stay visible. A wrong test takes nothing away. `mill.trough_place` and `mill.paddle_fit` have no travel motion yet: parts appear in place when chosen.
 

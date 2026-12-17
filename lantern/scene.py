@@ -8,6 +8,7 @@ from systems.crafting import compute
 from .kingdom import Court
 from .mill import Mill
 from .boardwalk import Boardwalk
+from .homes import Homes
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets' / 'lantern'
@@ -72,7 +73,8 @@ class Scene:
         self.court = Court()
         self.mill = Mill()
         self.boardwalk = Boardwalk()
-        self.sites = {s.name: s for s in (self.mill, self.boardwalk)}
+        self.homes = Homes()
+        self.sites = {s.name: s for s in (self.mill, self.boardwalk, self.homes)}
         self.stage = 0
         self.cell = self.origin = (4, 10)
         self.facing = 0

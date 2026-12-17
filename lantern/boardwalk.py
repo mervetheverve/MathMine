@@ -13,7 +13,7 @@ FOOT, TOP = (170, 424), (510, 262)  # the ramp runs between these points
 PLOTS = (598, 722)                  # Pip's loft, then the rope maker's treehouse
 SPOTS = ((112, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
 CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
-ACTIONS = ('Fasten the rails', "To Pip's house", 'To the treehouse', 'Back to the mill')
+ACTIONS = ('Fasten the rails', "To Pip's house", 'To the treehouse', 'To the houses')
 GOALS = ('The houses are too high. Make two rails, 10 long.',
          'The ramp works! Push the cart up.',
          'One more roof for the rope maker.',
@@ -180,7 +180,7 @@ class Boardwalk(Site):
                 g.cue('miss')
                 g.save()
         elif self.step == DONE:
-            self.leave(g)
+            g.sites['homes'].enter(g)
         elif not self.rolling:
             self.rolling = self.working = True
             self.facing = 0
