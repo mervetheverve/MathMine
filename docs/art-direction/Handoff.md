@@ -1,5 +1,18 @@
 # MathMine · Visual production handoff
 
+## 17 December 2026 | 12 | Distances, turns and sums that grow
+
+**What changed.** Gabe's rule: anything with a measured distance or a number of turns is a problem. The route now has 18 problems. Sums also get harder as the child gets them right, up to 16, so **every count below can change during play**.
+
+| Problem | Drawn by | State to read |
+|---|---|---|
+| Turn the sluice gate up to its mark | `gauge`, `channel` in `mill_art.py` | `m.job`, phase `stick` (rises part way, drops) |
+| Pull the raft from where it is to the landing | `distance`, `raft` | `m.space_rect(i)`, phases `tow` and `drift` |
+| Turn the lathe, two problems | `dial` | `dial_point(i, need)`, `m.cut`, phases `jam` and `lathe` |
+| Push the cart up, one push for each step | `ramp`, `cart` in `boardwalk_art.py` | `m.pushed`, phase `slide` (rolls back) |
+
+**Never paint a fixed count.** Rope gaps, gate marks, raft spaces, dial pegs, ramp steps, walkway boards, shingles and rungs all come from `m.job.need`, `m.steps`, `m.roof(h)` or `m.ladder(h)`. Only the 5 channel gaps, 8 paddles, the rails of ten and the house supports are fixed. Piles of more than about 16 parts in total are drawn narrower (`m.unit`).
+
 ## 17 December 2026 | 11 | More problems at every place
 
 **What changed.** Gabe asked for more math after playing World 1. Steps that were only a button press are now problems, so the route has 14 instead of 6. Entries 09 and 10 still apply, with these additions.

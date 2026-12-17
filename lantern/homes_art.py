@@ -7,7 +7,7 @@ import pygame as pg
 from pygame.draw import circle, ellipse, line, polygon
 from .art import CYAN, GOLD, INK, IVORY, LIGHT, NAVY, box, panel, text, timber, star
 from .homes import (ACTIONS, CENTERS, CHIP, DECK, FAMILY, FLOOR, FULL, HALF, HOME, PIP, ROOF, ROPE,
-                    LADDERS, ROOFS, SUPPORTS, TIMES, WAITING, rung_rect, shingle_rect, support_rect)
+                    SUPPORTS, TIMES, WAITING, rung_rect, shingle_rect, support_rect)
 from .site_art import (COLORS, actors, blink, chip, cross, extra, frame, guide, laid, pile_alert,
                        pile_pointers, pile_sum, rack, river, sky, spotlight)
 
@@ -57,7 +57,7 @@ def part(s, m, r, shade, over):
 def places(s, m, h, rect, need, filled, lit, shake):
     """Filled places, then the empty ones, which blink."""
     for i in range(max(need, len(filled))):
-        r = rect(h, i)
+        r = rect(h, i, need)
         if i < len(filled):
             part(s, m, r.move(shake, 0), filled[i], m.target == h and extra(m, i))
         else:
@@ -66,12 +66,15 @@ def places(s, m, h, rect, need, filled, lit, shake):
 
 
 def ladder(s, m, h, lit, shake):
-    cx, job = CENTERS[h], LADDERS[h][m.variant]
-    mine = m.target == h and m.job == job
+    cx = CENTERS[h]
     box(s, INK, (cx-25, FLOOR+12, 50, 98), 3)
     for x in (cx-24, cx+19):
         box(s, '#a86a3a', (x, FLOOR+12, 5, 98), 2)
+    if m.stages[h] < FAMILY:
+        return
+    job = m.ladder(h)
     mended = m.laid[h] or m.stages[h] == HOME
+    mine = m.target == h and not mended
     filled = [None]*job.need if mended else laid(m) if mine else [None]*job.start
     places(s, m, h, rung_rect, job.need, filled, lit and mine, shake if mine else 0)
 
@@ -138,8 +141,9 @@ def house(s, m, h, t):
     if stage > ROOF:
         polygon(s, INK, [(cx-half-12, y+4), (cx, y-70), (cx+half+12, y+4)])
         polygon(s, '#2f8f7c', [(cx-half-4, y), (cx, y-63), (cx+half+4, y)])
-        for i in range(ROOFS[h][0].need):
-            r = shingle_rect(h, i)
+        need = m.roof(h).need
+        for i in range(need):
+            r = shingle_rect(h, i, need)
             box(s, INK, r, 3)
             box(s, '#44ad8b', r.inflate(-4, -4), 2)
     else:
@@ -149,9 +153,7 @@ def house(s, m, h, t):
                 line(s, IVORY, (cx+side*(half+6)*a, y-68*(1-a)),
                      (cx+side*(half+6)*b, y-68*(1-b)), 2)
         if stage == ROOF:
-            mine = m.target == h and bool(m.job)
-            places(s, m, h, shingle_rect, ROOFS[h][0].need, laid(m) if mine else [],
-                   lit_up, shake)
+            places(s, m, h, shingle_rect, m.roof(h).need, laid(m) if mine else [], lit_up, shake)
         # The roof kit waits beside the house.
         x = cx+half+50
         polygon(s, INK, [(x-32, 398), (x, 372), (x+32, 398)])

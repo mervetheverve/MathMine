@@ -30,7 +30,7 @@ The courtyard is a demo only. The bridge now leads to the old mill. Click the tr
 
 ## The old mill
 
-Cross the bridge and press Space. The village's boards are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then tie 7 gaps of snapped rope, open the sluice, pull the raft 9 spaces along the bank, untie it and make the pump crank. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
+Cross the bridge and press Space. The village's boards are stuck on a raft across the water, and the mill can pull it in. Fill the 5 gaps in the channel, then fit 8 paddles on the wheel. Click piles of parts or press their number to add them or take them back. Press Space or the gold button to walk over and test. A wrong test costs nothing: water spills at the gap, or the empty slots flash. Any set of piles that fits works. Then tie the snapped rope, work out how many turns open the sluice gate and how many pulls bring the raft to the landing, untie it, and work out the lathe turns that make the pump crank. If nobody does anything for six seconds, the beetle flies to the problem. Every finished step is saved.
 
 ## The Lantern Crossing
 
@@ -40,6 +40,8 @@ Cross the bridge and press Space. The village's boards are stuck on a raft acros
 
 Walk with arrows or WASD, or click the stones. Press Space or click the landing to build. In the tray, click stones or use arrows and Space. Select Build with Enter. On a miss, replace one stone and try again. Escape closes the tray or opens the pause menu. Choose a pennant, then walk all the way across.
 
+Sums grow with the player. Two problems in a row solved on the first try move up a level: first small sums, then 9 and 10, then sums that cross ten like 8 + 4, then bigger ones like 7 + 8. Two or more wrong tries on one problem move down a level. A problem never changes once it has been shown.
+
 The crossing saves to the chosen player. Escape opens sound, motion, replay and Classic worlds. Replay adventure starts the whole adventure again after confirmation, with different numbers. There are three sets. Launch the old four-world prototype directly with `python main.py --classic`. Relaunch to return to the crossing.
 
 ## The high boardwalk
@@ -48,7 +50,7 @@ From the finished mill, go on to the landing. The houses are too high to reach. 
 
 ## Two homes
 
-Finish either house first. Click a house or press Tab to switch. Work out how many supports are missing, take that many from the pile, or press the number, and set them. The house leans if there are too few. Cover the roof with 6 or 10 shingles, find the ladder's missing rungs, then walk the family in. Their window lights up and their workshop opens.
+Finish either house first. Click a house or press Tab to switch. Work out how many supports are missing, take that many from the pile, or press the number, and set them. The house leans if there are too few. Cover the roof with shingles, find the ladder's missing rungs, then walk the family in. Their window lights up and their workshop opens.
 
 ## Design and production
 

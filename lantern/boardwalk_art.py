@@ -110,20 +110,21 @@ def rails(s, m, t):
 
 
 def ramp(s, m, t):
-    """Steps are laid across the two rails, one for each plank of length."""
+    """Steps are laid across the two rails. One push moves the cart one step."""
     p = min(1, m.age/(TIMES['rise']*.8)) if m.phase == 'rise' else 1
     for x in (TOP[0]-90, TOP[0]-210):
         line(s, INK, (x, path(x)), (x, 432), 10)
         line(s, '#8c5a34', (x, path(x)), (x, 432), 6)
-    steps = laid(m) if m.step == PIP and m.job else [None]*LENGTH
+    steps = laid(m) if m.step == PIP and m.job else [None]*m.steps.need
     pushing = m.step == PIP and m.laid  # the steps are in, now they measure the way up
     if m.phase == 'rise':
         steps = steps[:round(len(steps)*p)]
     shake = 3*sin(m.age/60) if m.phase == 'tilt' and m.step == PIP else 0
-    for i in range(max(LENGTH, len(steps))):
-        x = FOOT[0]+i*UNIT
-        y, ny = path(x)+shake, path(x+UNIT)+shake
-        w = UNIT-3
+    wide = (TOP[0]-FOOT[0])/m.steps.need
+    for i in range(max(m.steps.need, len(steps))):
+        x = FOOT[0]+i*wide
+        y, ny = path(x)+shake, path(x+wide)+shake
+        w = wide-3
         if i >= len(steps):
             polygon(s, GOLD if blink(m, t) else '#b86f3d' if pushing else '#33507a',
                     [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)])
@@ -148,9 +149,9 @@ def walkway(s, m, t):
         return
     boards = laid(m)
     shake = round(2*sin(m.age/60)) if m.phase == 'tilt' else 0
-    box(s, INK, (board_rect(0).x-3, 253, 13*m.job.need+6, 32), 3)
+    box(s, INK, (603, 253, board_rect(m.job.need-1, m.job.need).right-600, 32), 3)
     for i in range(max(m.job.need, len(boards))):
-        r = board_rect(i).inflate(-2, -2)
+        r = board_rect(i, m.job.need).inflate(-2, -2)
         if i < len(boards):
             box(s, COLORS[boards[i]], r.move(0, shake), 2)
             if extra(m, i):

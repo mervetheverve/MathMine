@@ -10,6 +10,7 @@ from .kingdom import Court
 from .mill import Mill
 from .boardwalk import Boardwalk
 from .homes import Homes
+from .piles import Skill
 from .site import VARIANTS, whole
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +51,7 @@ class Scene:
         self.muted = self.reduced = self.save_error = False
         self.now = 0
         self.variant = 0
+        self.skill = Skill()
         self.reset()
         if path and path.exists():
             try:
@@ -106,10 +108,11 @@ class Scene:
     def use_numbers(self, variant):
         self.variant = variant
         for site in self.sites.values():
-            site.variant = variant
+            site.variant, site.skill = variant, self.skill
 
     def new_numbers(self):
         """Pick a different set of numbers for a new game."""
+        self.skill.ease()
         self.use_numbers((self.variant+random.randrange(1, VARIANTS)) % VARIANTS)
 
     def restore(self, data):
@@ -149,6 +152,7 @@ class Scene:
         if not whole(data.get('variant', 0), VARIANTS):
             raise ValueError
         self.use_numbers(data.get('variant', 0))
+        self.skill.restore(data.get('skill', {}))
         for name, site in self.sites.items():
             site.restore(data.get(name, {}))
         if self.crossed and data.get('site') in self.sites:
@@ -162,7 +166,7 @@ class Scene:
         data = dict(splits=self.splits, bag=self.bag, flag=self.flag, crossed=self.crossed,
                     kingdom=self.court.record(),
                     site=self.place if self.place in self.sites else '',
-                    variant=self.variant, misses=self.misses, pending_split=self.pending_split,
+                    variant=self.variant, skill=self.skill.record(), misses=self.misses, pending_split=self.pending_split,
                     muted=self.muted, reduced=self.reduced,
                     choosing=self.stage == 3 and (self.mode in ('build', 'flag')
                              or self.mode == 'pause' and self.previous in ('build', 'flag')))

@@ -1,5 +1,6 @@
 """Simple shapes and interface shared by the World 1 building sites."""
 from math import sin
+import pygame as pg
 from pygame.draw import circle, line, polygon
 from .art import GOLD, INK, IVORY, NAVY, box, font, panel, text
 from .piles import chip_rect
@@ -128,7 +129,13 @@ def rack(s, m, icon):
             box(s, INK, r.move(0, 3), 6)
             box(s, NAVY, r, 6)
             for j in range(n):
-                icon(s, r.x+5+j*15, r.y+21, j)
+                x = round(r.x+5+j*m.unit)
+                if m.unit == 15:
+                    icon(s, x, r.y+21, j)
+                else:
+                    small = pg.Surface((14, 20), pg.SRCALPHA)
+                    icon(small, 0, 0, j)
+                    s.blit(pg.transform.scale(small, (max(6, round(m.unit)-1), 20)), (x, r.y+21))
         text(s, n, r.centerx, r.y+11, 17, IVORY if used else GOLD)
 
 

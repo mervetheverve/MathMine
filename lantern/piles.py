@@ -18,6 +18,71 @@ class Job(NamedTuple):
         return self.part+('' if n == 1 else 'es' if self.part.endswith('sh') else 's')
 
 
+# Sums for each level past the first. Level 0 is the hand-made set at each site.
+# Level 1 makes 9 or 10, level 2 just crosses ten, level 3 crosses it with two big numbers.
+FACTS = {1: ((6, 3), (7, 3), (5, 4), (8, 2), (6, 4), (7, 2)),
+         2: ((8, 4), (9, 2), (7, 5), (8, 3), (9, 4), (7, 4), (8, 5), (9, 3), (7, 6)),
+         3: ((7, 8), (8, 6), (9, 5), (9, 7), (6, 8), (9, 6), (8, 7), (5, 9))}
+TOP_LEVEL = 3
+STREAK = 2  # right first time, twice running, moves up a level
+
+
+class Skill:
+    """How hard the sums are for this player."""
+
+    def __init__(self):
+        self.level = self.streak = 0
+        self.slips = 0  # wrong tries at the current problem
+
+    def record(self):
+        return dict(level=self.level, streak=self.streak, slips=self.slips)
+
+    def restore(self, data):
+        if not isinstance(data, dict) or not whole(data.get('level', 0), TOP_LEVEL+1) or not all(
+                whole(data.get(k, 0), 10**6) for k in ('streak', 'slips')):
+            raise ValueError
+        self.level = data.get('level', 0)
+        self.streak, self.slips = data.get('streak', 0), data.get('slips', 0)
+
+    def slip(self):
+        self.slips += 1
+        self.streak = 0
+
+    def solved(self):
+        """Right first time makes the sums grow. Two or more misses make them shrink."""
+        if not self.slips:
+            self.streak += 1
+            if self.streak >= STREAK:
+                self.level, self.streak = min(TOP_LEVEL, self.level+1), 0
+        elif self.slips > 1:
+            self.level = max(0, self.level-1)
+        self.slips = 0
+
+    def ease(self):
+        """A new game starts a little easier than the last one ended."""
+        self.level, self.streak, self.slips = max(0, self.level-1), 0, 0
+
+
+def rack_for(keep, near, need, turn):
+    """Four different piles: the ones that fit and some close to them."""
+    rack = list(keep)
+    for n in (*near, *range(2, 10)):
+        if len(rack) < 4 and 1 <= n <= 9 and n not in rack and n != need:
+            rack.append(n)
+    turn %= 4
+    return tuple(rack[turn:]+rack[:turn])
+
+
+def harder(job, level, order, variant, most):
+    """The same kind of job with bigger numbers. order tells the problems apart."""
+    facts = [f for f in FACTS[level] if sum(f) <= most] or [
+        f for f in FACTS[level-1] if sum(f) <= most]
+    a, b = facts[(order+variant*3) % len(facts)]
+    if job.start:
+        return Job(a+b, rack_for((b,), (b-1, b+1, b+2, b-2), a+b, order+variant), job.part, a)
+    return Job(a+b, rack_for((a, b), (b+1, a-1, a+1, b-1), a+b, order+variant), job.part)
+
+
 def chip_rect(i, start=0):
     """The chosen numbers in the bottom bar."""
     return pg.Rect((324 if start else 298)+i*48, 551, 36, 30)
@@ -25,12 +90,27 @@ def chip_rect(i, start=0):
 
 class Piles(Site):
     rack_at = 14, 290
+    rack_room = 306  # widest the row of piles may be
     misses = ()  # phases that show a wrong try
 
     def __init__(self):
         super().__init__()
         self.placed = []      # pile numbers, in the order they were chosen
         self.last_try = None
+        self.skill = Skill()  # the scene shares one between its sites
+        self.levels = {}      # level each problem was first shown at, so it never changes
+
+    def pick(self, key, job, order, most=16):
+        """The job at the level this problem was met at."""
+        level = self.levels.setdefault(key, self.skill.level)
+        return harder(job, level, order, self.variant, most) if level else job
+
+    def restore_levels(self, data):
+        levels = data.get('levels', {})
+        if not isinstance(levels, dict) or not all(
+                whole(v, TOP_LEVEL+1) for v in levels.values()):
+            raise ValueError
+        self.levels = levels.copy()
 
     @property
     def job(self):
@@ -38,6 +118,7 @@ class Piles(Site):
 
     def missed(self):
         """Count one new wrong try."""
+        self.skill.slip()
 
     def restore_piles(self, data):
         placed = data.get('placed', [])
@@ -69,10 +150,16 @@ class Piles(Site):
     def choosing(self):
         return bool(self.job) and self.phase in ('roam', *self.misses)
 
+    @property
+    def unit(self):
+        """Width of one part. Big piles squeeze up to fit."""
+        return min(15, (self.rack_room-64)/sum(self.job.rack))
+
     def rack_rect(self, i):
         """Parts lie side by side, so a pile's width is its quantity."""
         x, y = self.rack_at
-        return pg.Rect(x+sum(n*15+18 for n in self.job.rack[:i]), y, self.job.rack[i]*15+10, 46)
+        left = x+sum(n*self.unit+18 for n in self.job.rack[:i])
+        return pg.Rect(round(left), y, round(self.job.rack[i]*self.unit)+10, 46)
 
     def clear(self):
         self.placed, self.last_try = [], None
@@ -100,6 +187,7 @@ class Piles(Site):
             g.cue('miss')
             g.save()
         else:
+            self.skill.solved()
             return True
         return False
 

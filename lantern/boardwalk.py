@@ -6,7 +6,7 @@ there already, so the child works out how many are missing.
 """
 from math import pi, sin
 import pygame as pg
-from .piles import Job, Piles
+from .piles import Job, Piles, rack_for
 from .site import whole
 
 RAILS, PIP, ROPE, DONE = range(4)
@@ -25,7 +25,7 @@ SPOTS = ((112, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
 CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
 ACTIONS = ('Fasten the rails', 'Roll the cart', 'Roll the cart', 'To the houses')
 GOALS = ('Click planks to make two rails, 10 long.',
-         'The ramp is 10 steps long.',
+         'Push the cart to the top.',
          'Walkway mended! Roll the cart across.',
          'The wood is at both houses!')
 TIMES = dict(tilt=1700, slide=2600, rise=1500, unload=900)
@@ -62,9 +62,19 @@ def plot_rect(i):
     return pg.Rect(PLOTS[i]-54, 100, 108, 158)
 
 
-def board_rect(i):
+def board_rect(i, need):
     """Walkway board i, between the two houses. Extra ones run on past the treehouse."""
-    return pg.Rect(606+i*13, 256, 13, 26)
+    wide = min(13, 186/need)
+    return pg.Rect(round(606+i*wide), 256, round(wide), 26)
+
+
+def pushes_for(need, variant):
+    """Two numbers that climb a ramp of this many steps."""
+    a = max(need-9, min(9, need-2)-variant)
+    if 2*a == need:
+        a += 1
+    b = need-a
+    return Job(need, rack_for((a, b), (b+1, a-1, a+1, b-1), need, variant), 'push')
 
 
 class Boardwalk(Piles):
@@ -75,6 +85,7 @@ class Boardwalk(Piles):
     spots, causes, times = SPOTS, CAUSES, TIMES
     proud = ('rise', 'unload')
     rack_at = 24, 466
+    rack_room = 390
     misses = ('tilt', 'slide')
 
     def __init__(self):
@@ -90,14 +101,22 @@ class Boardwalk(Piles):
 
     def record(self):
         return dict(step=self.step, rails=self.rails, tries=self.tries, placed=self.placed,
-                    laid=self.laid, pushed=self.pushed)
+                    laid=self.laid, pushed=self.pushed, levels=self.levels)
 
     @property
     def job(self):
         if self.step in (PIP, ROPE) and not self.laid:
-            return (STEPS if self.step == PIP else WALKWAY)[self.variant]
-        if self.step == PIP and not self.pushed:
-            return PUSHES[self.variant]
+            return self.steps if self.step == PIP else self.pick(
+                'walkway', WALKWAY[self.variant], 6)
+        if self.step == PIP and not self.pushed:  # one push for each step
+            return pushes_for(self.steps.need, self.variant) if self.levels['steps'] else (
+                PUSHES[self.variant])
+
+    @property
+    def steps(self):
+        if self.step > PIP:  # older saves did not say
+            self.levels.setdefault('steps', 0)
+        return self.pick('steps', STEPS[self.variant], 5)
 
     @property
     def open(self):
@@ -105,6 +124,7 @@ class Boardwalk(Piles):
         return self.step > PIP or self.step == PIP and self.laid
 
     def missed(self):
+        super().missed()
         self.tries += 1
 
     def restore(self, data):
@@ -120,6 +140,9 @@ class Boardwalk(Piles):
         self.rails, self.tries = [r.copy() for r in rails], tries
         self.laid = data.get('laid') is True and self.step in (PIP, ROPE)
         self.pushed = data.get('pushed') is True and self.laid and self.step == PIP
+        self.restore_levels(data)
+        if self.laid:
+            self.levels.setdefault('steps', 0)
         self.restore_piles(data)
         if self.step > RAILS and self.totals != [LENGTH, LENGTH]:
             raise ValueError
@@ -233,11 +256,12 @@ class Boardwalk(Piles):
         x, y = p
         for i in range(max(self.job.need, self.total)):
             if self.step == ROPE:
-                if board_rect(i).collidepoint(p):
+                if board_rect(i, self.job.need).collidepoint(p):
                     return i
             else:
-                left = FOOT[0]+i*(TOP[0]-FOOT[0])/LENGTH
-                if left <= x < left+(TOP[0]-FOOT[0])/LENGTH and abs(y-path(x)+6) < 22:
+                wide = (TOP[0]-FOOT[0])/self.job.need
+                left = FOOT[0]+i*wide
+                if left <= x < left+wide and abs(y-path(x)+6) < 22:
                     return i
 
     def visit(self):
@@ -254,10 +278,11 @@ class Boardwalk(Piles):
                 self.ask_for_hint()
             elif self.totals == [LENGTH, LENGTH]:
                 self.last_rails = None
+                self.skill.solved()
                 self.finish(g, 'rise', 'wood')
             else:
                 if not self.rails_tested:
-                    self.tries += 1
+                    self.missed()
                     self.last_rails = self.shape
                 self.begin('tilt')
                 g.cue('miss')
@@ -295,7 +320,7 @@ class Boardwalk(Piles):
         before = self.phase
         super().update(g, dt, direction)
         if self.phase == 'slide':  # goes as far as it was pushed, then rolls back
-            reach = FOOT[0]+min(LENGTH+2, self.total)*(TOP[0]-FOOT[0])/LENGTH
+            reach = FOOT[0]+min(1.2, self.total/self.job.need)*(TOP[0]-FOOT[0])
             p = max(0, sin(pi*min(1, self.age/TIMES['slide'])))
             self.cart = CART_START+(reach-CART_START)*p
             self.pos, self.facing = (self.cart-38, path(self.cart-38)), 0

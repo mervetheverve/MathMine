@@ -324,14 +324,15 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.step, DONE)
 
     def test_distances_can_be_clicked(self):
-        for step, rect in ((SLUICE, gauge_rect), (WINCH, None)):
+        for step in (SLUICE, WINCH):
             self.jump(step)
-            rect = rect or self.m.space_rect
             first = self.m.job.start
             click(self.g, self.m.rack_rect(0).center)
-            click(self.g, rect(first).center)
+            at = (gauge_rect(first, self.m.job.need) if step == SLUICE else
+                  self.m.space_rect(first)).center
+            click(self.g, at)
             self.assertEqual(self.m.placed, [])
-            click(self.g, rect(first).center)
+            click(self.g, at)
             self.assertTrue(self.m.nudged)
 
 

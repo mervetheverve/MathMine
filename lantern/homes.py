@@ -45,26 +45,36 @@ def extra_rect(h, i):
     return pg.Rect(CENTERS[h]+HALF[h]+12+(i % 6)*15, 330+(i//6)*20, 14, 18)
 
 
-def shingle_rect(h, i):
-    """Shingles fill the roof in rows from the bottom, each row one shorter."""
-    rows = 3+h
-    if i >= ROOFS[h][0].need:
-        return extra_rect(h, i-ROOFS[h][0].need)
-    row = 0
-    while i >= rows-row:
-        i -= rows-row
+def roof_rows(need):
+    """How many shingles go in each row, longest at the bottom."""
+    k = 3 if need < 8 else 4 if need < 12 else 5
+    ideal = [need*2*(k-r)/(k*(k+1)) for r in range(k)]
+    rows = [max(1, int(n)) for n in ideal]
+    for r in sorted(range(k), key=lambda r: rows[r]-ideal[r])[:need-sum(rows)]:
+        rows[r] += 1
+    return rows
+
+
+def shingle_rect(h, i, need):
+    if i >= need:
+        return extra_rect(h, i-need)
+    rows, row = roof_rows(need), 0
+    while i >= rows[row]:
+        i -= rows[row]
         row += 1
-    w, tall = (2*HALF[h]+16)/rows, 66/rows
-    return pg.Rect(round(CENTERS[h]+w*(i-(rows-row)/2))+1, round(200-tall*(row+1)),
+    tall = 66/len(rows)
+    across = (2*HALF[h]+16)*(1-row/len(rows))
+    w = across/rows[row]
+    return pg.Rect(round(CENTERS[h]-across/2+w*i)+1, round(200-tall*(row+1)),
                    round(w)-2, round(tall)-1)
 
 
-def rung_rect(h, i):
+def rung_rect(h, i, need):
     """Rungs count up from the deck."""
-    need = LADDERS[h][0].need
     if i >= need:
         return extra_rect(h, i-need)
-    return pg.Rect(CENTERS[h]-19, round(394-(i+1)*88/need), 38, 8)
+    gap = 88/need
+    return pg.Rect(CENTERS[h]-19, round(394-(i+1)*gap), 38, min(8, round(gap)-1))
 
 
 class Homes(Piles):
@@ -75,6 +85,7 @@ class Homes(Piles):
     times = TIMES
     proud = ('roof', 'home')
     rack_at = 212, 462
+    rack_room = 290
     misses = ('slip',)
 
     def __init__(self):
@@ -90,16 +101,23 @@ class Homes(Piles):
 
     def record(self):
         return dict(stages=self.stages, target=self.target, tries=self.tries,
-                    placed=self.placed, laid=self.laid)
+                    placed=self.placed, laid=self.laid, levels=self.levels)
 
     @property
     def job(self):
         if self.stage == ROOF:
-            return ROOFS[self.target][self.variant]
+            return self.roof(self.target)
         if self.stage == FAMILY and not self.laid[self.target]:
-            return LADDERS[self.target][self.variant]
+            return self.ladder(self.target)
+
+    def roof(self, h):
+        return self.pick(f'roof{h}', ROOFS[h][self.variant], 7+h)
+
+    def ladder(self, h):  # more than 12 rungs would be too close to count
+        return self.pick(f'ladder{h}', LADDERS[h][self.variant], 9+h, 12)
 
     def missed(self):
+        super().missed()
         self.tries[self.target] += 1
 
     @property
@@ -123,6 +141,12 @@ class Homes(Piles):
             raise ValueError
         self.laid = laid.copy()
         self.step = sum(stages)
+        self.restore_levels(data)
+        for h in (PIP, ROPE):  # older saves did not say
+            if stages[h] > ROOF:
+                self.levels.setdefault(f'roof{h}', 0)
+            if laid[h] or stages[h] == HOME:
+                self.levels.setdefault(f'ladder{h}', 0)
         self.restore_piles(data)
         self.move_on()
 
@@ -198,6 +222,7 @@ class Homes(Piles):
                 self.ask_for_hint()
             elif self.carry == self.missing:
                 self.carry, self.last_carry = 0, None
+                self.skill.solved()
                 self.finish(g, 'prop', 'wood')
             else:
                 if not self.carry_tested:
@@ -236,7 +261,7 @@ class Homes(Piles):
     def place_at(self, p):
         rect = shingle_rect if self.stage == ROOF else rung_rect
         for i in range(max(self.job.need, self.total)):
-            if rect(self.target, i).inflate(2, 4).collidepoint(p):
+            if rect(self.target, i, self.job.need).inflate(2, 4).collidepoint(p):
                 return i
 
     def choose_click(self, g, p):

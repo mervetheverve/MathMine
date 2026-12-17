@@ -24,7 +24,9 @@ JOBS = {
 LATHE = ((Job(8, (5, 4, 3, 2), 'turn'), Job(8, (6, 3, 1, 2), 'turn'), Job(8, (7, 3, 4, 1), 'turn')),
          (Job(10, (5, 2, 3, 1), 'turn', 4), Job(10, (4, 3, 2, 1), 'turn', 5),
           Job(10, (6, 4, 3, 2), 'turn', 3)))
-NEED = {step: jobs[0].need for step, jobs in JOBS.items()}
+SLOTS = 8  # paddles on the wheel
+# The channel and the wheel are fixed sizes. The rest grow with the player.
+GROWS = {TOWLINE: ('rope', 0), SLUICE: ('gate', 1), WINCH: ('raft', 2)}
 # What a wrong try looks like, in the order the tries are saved.
 MISS = {CHANNEL: 'spill', PADDLES: 'loose', TOWLINE: 'snap', WINCH: 'drift', SLUICE: 'stick',
         CRANK: 'jam'}
@@ -37,11 +39,10 @@ CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (650, 310), (600, 460)
 ACTIONS = ('Open the sluice', 'Fasten paddles', 'Tie the rope', 'Open the sluice',
            'Pull the winch', 'Untie the raft', 'Make a crank', 'To the landing')
 GOALS = ('Click boards to fill all 5 gaps.', 'Click paddles to fill all 8 slots.',
-         'The rope snapped! Fill all 7 gaps.', 'The gate opens at 7.',
-         'The landing is at 10.', 'The boards are here! Untie the raft.',
-         'Turn the lathe 8 times to cut a crank.', 'You got the boards and a pump crank!')
+         'The rope snapped! Fill all {} gaps.', '', '', 'The boards are here! Untie the raft.',
+         'Turn the lathe {} times to cut a crank.', 'You got the boards and a pump crank!')
 TITLES = ('Bring water to the wheel', 'Give the wheel 8 paddles', 'Tie the raft to the winch',
-          'Turn the gate up to 7', 'Pull the raft to the landing',
+          'Turn the gate up to {}', 'Pull the raft to the landing',
           'Bring the boards ashore', 'Cut a crank for the pump', 'Bring the boards ashore')
 TIMES = dict(spill=1900, loose=1100, flow=3400, seat=800, snap=1100, reseat=500, start=1200,
              stick=1500, tow=3800, drift=3000, jam=1200, unlash=900, lathe=1500)
@@ -61,30 +62,31 @@ KNOTS = (705, 440), (606, 276)  # the snapped rope ran from the pulley to the wi
 
 def slot_point(i, angle=0):
     """Where paddle i sits. Past 8 they lie in front of the wheel."""
-    if i >= NEED[PADDLES]:
+    if i >= SLOTS:
         return 350+(i-8)*26, 387
     a = angle-pi/2+i*pi/4
     return WHEEL[0]+RADIUS*cos(a), WHEEL[1]+RADIUS*sin(a)
 
 
-def rope_point(i):
-    """Middle of rope gap i. Past 7 the pieces lie on the grass."""
-    if i >= NEED[TOWLINE]:
-        return 350+(i-7)*26, 387
+def rope_point(i, need):
+    """Middle of rope gap i. Extra pieces lie on the grass."""
+    if i >= need:
+        return 350+(i-need)*20, 387
     (a, b), (c, d) = KNOTS
-    p = (i+.5)/NEED[TOWLINE]
+    p = (i+.5)/need
     return a+(c-a)*p, b+(d-b)*p
 
 
-def gauge_rect(i):
+def gauge_rect(i, need):
     """Marks beside the gate, counting up."""
-    return pg.Rect(114, 266-13*i, 22, 11)
+    tall = min(13, 200/need)
+    return pg.Rect(114, round(266-tall*i), 22, round(tall)-2)
 
 
 def dial_point(i, need):
     """Turns of the lathe go around the dial. Extra ones lie on the grass."""
     if i >= need:
-        return 350+(i-need)*26, 387
+        return 350+(i-need)*20, 387
     a = 2*pi*(i+.5)/need-pi/2
     return DIAL[0]+46*cos(a), DIAL[1]+46*sin(a)
 
@@ -105,20 +107,27 @@ class Mill(Piles):
     @property
     def job(self):
         if self.step == CRANK:
-            return LATHE[self.cut][self.variant]
+            return self.lathe(self.cut)
         if self.step in JOBS:
-            return JOBS[self.step][self.variant]
+            job = JOBS[self.step][self.variant]
+            return self.pick(GROWS[self.step][0], job, GROWS[self.step][1]) if (
+                self.step in GROWS) else job
+
+    def lathe(self, second):
+        return self.pick(('cut', 'crank')[second], LATHE[second][self.variant], 3+second)
 
     def missed(self):
+        super().missed()
         self.tries[list(MISS).index(self.step)] += 1
 
     def record(self):
         return dict(step=self.step, placed=self.placed, tries=self.tries,
-                    cut=self.cut)
+                    cut=self.cut, levels=self.levels)
 
     def restore(self, data):
         super().restore(data)
         self.cut = data.get('cut') is True and self.step >= CRANK
+        self.restore_levels(data)
         self.restore_piles(data)
         tries = data.get('tries', [0, 0])
         if not isinstance(tries, list) or len(tries) not in (2, 4, len(MISS)) or not all(
@@ -145,8 +154,8 @@ class Mill(Piles):
             return min(1, self.age/TIMES['tow'])
         if self.phase == 'drift':  # goes as far as it was pulled, then floats back
             job = self.job
-            far = (min(job.need+2, self.total)-job.start)/(job.need-job.start)
-            return far*max(0, sin(pi*min(1, self.age/TIMES['drift'])))
+            far = (self.total-job.start)/(job.need-job.start)
+            return min(1.22, far)*max(0, sin(pi*min(1, self.age/TIMES['drift'])))
         return float(self.step >= UNLASH)
 
     @property
@@ -176,19 +185,22 @@ class Mill(Piles):
     def place_at(self, p):
         x, y = p
         if self.step in (SLUICE, WINCH):
-            rect = gauge_rect if self.step == SLUICE else self.space_rect
-            return next((i for i in range(self.job.start, max(self.job.need, self.total))
-                         if rect(i).collidepoint(p)), None)
+            need = self.job.need
+            return next((i for i in range(self.job.start, max(need, self.total))
+                         if (gauge_rect(i, need) if self.step == SLUICE else
+                             self.space_rect(i)).collidepoint(p)), None)
         if self.step == CHANNEL:
             i = int((x-160)//SECTION)
             return i if 140 <= y <= 192 and 0 <= i < max(5, self.total) else None
-        point = {PADDLES: slot_point, TOWLINE: rope_point}.get(
-            self.step, lambda i: dial_point(i, self.job.need))
-        for i in range(max(self.job.need, self.total)):
-            a, b = point(i)
-            if hypot(x-a, y-b) < (24 if i < 8 and self.step == PADDLES else 14):
-                return i
-        return None
+        need = self.job.need
+
+        def distance(i):
+            a, b = (slot_point(i) if self.step == PADDLES else
+                    (rope_point if self.step == TOWLINE else dial_point)(i, need))
+            return hypot(x-a, y-b)
+
+        i = min(range(max(need, self.total)), key=distance)
+        return i if distance(i) < (24 if i < SLOTS and self.step == PADDLES else 14) else None
 
     def choose_click(self, g, p):
         if super().choose_click(g, p):

@@ -215,7 +215,7 @@ class HomesTests(unittest.TestCase):
         keydown(self.g, pg.K_TAB)
         self.assertEqual((self.m.target, self.m.placed), (ROPE, []))
         click(self.g, self.m.rack_rect(0).center)
-        click(self.g, shingle_rect(ROPE, 0).center)  # a laid shingle comes off again
+        click(self.g, shingle_rect(ROPE, 0, self.m.job.need).center)  # a laid shingle comes off again
         self.assertEqual(self.m.placed, [])
 
 

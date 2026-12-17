@@ -8,9 +8,11 @@ os.environ.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                   PYGAME_HIDE_SUPPORT_PROMPT='1')
 import pygame as pg
 
-from lantern.boardwalk import BUNDLES, PUSHES, RAILS, STEPS, WALKWAY, bundle_rect
-from lantern.homes import FULL, LADDERS, ROOFS, STANDING, STOCK, SUPPORTS
+from lantern.boardwalk import (BUNDLES, PUSHES, RAILS, STEPS, WALKWAY, bundle_rect,
+                               pushes_for)
+from lantern.homes import FULL, roof_rows, LADDERS, ROOFS, STANDING, STOCK, SUPPORTS
 from lantern.mill import JOBS, LATHE, MISS
+from lantern.piles import TOP_LEVEL, Skill, harder
 from lantern.play import Painter, Scene, activate, keydown, overlay
 from lantern.site import VARIANTS
 from solve import answers, solve
@@ -38,10 +40,10 @@ class NumbersTests(unittest.TestCase):
         for row in STANDING:
             self.assertEqual(sum(FULL)-sum(row), STOCK)
 
-    def play(self, variant):
+    def play(self, variant, level=0):
         g = Scene()
-        g.restore(dict(variant=variant, bag=[], splits=[1, 1, 2], crossed=True, site='mill'))
-        problems = 0
+        g.restore(dict(variant=variant, skill=dict(level=level), bag=[], splits=[1, 1, 2], crossed=True, site='mill'))
+        problems, self.seen = 0, []
         for _ in range(60):
             m = g.sites[g.mode]
             if g.mode == 'homes' and m.step == m.last:
@@ -49,6 +51,7 @@ class NumbersTests(unittest.TestCase):
             if m.job:
                 solve(g)
                 problems += 1
+                self.seen.append(m.job)
             elif g.mode == 'boardwalk' and m.step == RAILS:
                 row = BUNDLES[variant]
                 mate = row.index(10-row[0])
@@ -66,9 +69,11 @@ class NumbersTests(unittest.TestCase):
         return g, problems
 
     def test_all_numbers_play_to_the_end(self):
-        for variant in range(VARIANTS):
-            with self.subTest(variant=variant):
-                g, problems = self.play(variant)
+        for variant, level in ((v, n) for v in range(VARIANTS) for n in (0, TOP_LEVEL)):
+            with self.subTest(variant=variant, level=level):
+                g, problems = self.play(variant, level)
+                self.assertEqual(g.skill.level, TOP_LEVEL)
+                self.assertGreater(sum(j.need > 10 for j in self.seen), 6)
                 self.assertEqual(g.homes.step, g.homes.last)
                 self.assertEqual(problems, 18)
                 self.assertEqual((sum(g.mill.tries), g.boardwalk.tries, g.homes.tries),
@@ -97,6 +102,62 @@ class NumbersTests(unittest.TestCase):
                 for stage in (1, 2):
                     g.homes.stages = [stage, stage]
                     self.assertLess(g.homes.rack_rect(3).right, 560)
+
+    def test_harder_problems_are_fair(self):
+        for level in range(1, TOP_LEVEL+1):
+            for variant in range(VARIANTS):
+                for order in range(11):
+                    for job in (JOBS[0][0], STEPS[0]):
+                        for most in (16, 12):
+                            new = harder(job, level, order, variant, most)
+                            with self.subTest(new=new, level=level):
+                                self.assertEqual(len(answers(new)[0]), 1 if job.start else 2)
+                                self.assertEqual((len(set(new.rack)), bool(new.start)),
+                                                 (4, bool(job.start)))
+                                self.assertTrue(all(1 <= n <= 9 for n in new.rack))
+                                self.assertLessEqual(new.need, most)
+                                self.assertEqual(new.need > 10, level > 1)
+        for need in range(9, 17):
+            self.assertEqual(sum(roof_rows(need)), need)
+            for variant in range(VARIANTS):
+                self.assertEqual(len(answers(pushes_for(need, variant))[0]), 2)
+
+    def test_sums_grow_when_right_and_shrink_when_stuck(self):
+        skill = Skill()
+        for level in (0, 1, 1, 2, 2, 3, 3, 3):
+            skill.solved()
+            self.assertEqual(skill.level, level)
+        skill.slip()
+        skill.solved()
+        self.assertEqual(skill.level, 3)  # one slip is fine
+        skill.slip()
+        skill.slip()
+        skill.solved()
+        self.assertEqual((skill.level, skill.slips, skill.streak), (2, 0, 0))
+        skill.ease()
+        self.assertEqual(skill.level, 1)
+
+    def test_a_problem_never_changes_while_it_is_open(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)/'lantern.json'
+            g = Scene(path)
+            g.restore(dict(bag=[], splits=[1, 1, 2], crossed=True, site='mill',
+                           skill=dict(level=2), mill=dict(step=4)))
+            job = g.mill.job
+            self.assertGreater(job.need, 10)
+            g.mill.toggle(g, 0)
+            g.skill.level = 0
+            self.assertEqual(g.mill.job, job)
+            g.save()
+            again = Scene(path)
+            self.assertEqual((again.mill.job, again.mill.placed), (job, [0]))
+
+    def test_bad_levels_are_refused(self):
+        base = dict(bag=[], splits=[1, 1, 2], crossed=True)
+        for bad in (dict(skill=dict(level=9)), dict(skill=[]), dict(variant=3),
+                    dict(mill=dict(levels=dict(rope=7))), dict(homes=dict(levels=[]))):
+            with self.assertRaises(ValueError):
+                Scene().restore(base | bad)
 
 
 if __name__ == '__main__':

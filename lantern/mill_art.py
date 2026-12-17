@@ -7,7 +7,7 @@ import pygame as pg
 from pygame.draw import line, lines, circle, polygon, ellipse
 from .art import INK, IVORY, GOLD, BROWN, LIGHT, box, panel, text, timber, star
 from .boardwalk import BUNDLES
-from .mill import (ACTIONS, CHANNEL, CRANK, DIAL, DONE, GOALS, HOTSPOTS, KNOTS, LANDING, NEED,
+from .mill import (ACTIONS, CHANNEL, CRANK, DIAL, DONE, GOALS, HOTSPOTS, KNOTS, LANDING,
                    PADDLES, RADIUS, SLUICE, TIMES, TITLES, TOWLINE, UNLASH, WHEEL, WINCH,
                    dial_point, gauge_rect, rope_point, slot_point)
 from .site_art import (COLORS, FOAM, SHADES, WATER, actors, blink, cross, extra, frame, guide, laid,
@@ -190,12 +190,13 @@ def towline(s, m, t):
     if m.step <= TOWLINE:
         rope(s, [PULLEY, ring], 12)
         pieces = laid(m) if m.step == TOWLINE else []
+        need = m.job.need if m.step == TOWLINE else 7
         (a, b), (c, d) = KNOTS
-        dx, dy = (c-a)/NEED[TOWLINE], (d-b)/NEED[TOWLINE]
-        for i in range(max(NEED[TOWLINE], len(pieces))):
-            px, py = rope_point(i)
-            if i >= NEED[TOWLINE]:  # no gap left for these
-                ends = (px-10, py), (px+10, py)
+        dx, dy = (c-a)/need, (d-b)/need
+        for i in range(max(need, len(pieces))):
+            px, py = rope_point(i, need)
+            if i >= need:  # no gap left for these
+                ends = (px-7, py), (px+7, py)
             else:
                 ends = (px-dx*.42, py-dy*.42), (px+dx*.42, py+dy*.42)
             if i < len(pieces):
@@ -246,7 +247,9 @@ def gauge(s, m, t):
         return
     turns = laid(m)
     for i in range(max(m.job.need, len(turns))):
-        mark(s, m, gauge_rect(i), i, turns, t)
+        r = gauge_rect(i, m.job.need)
+        if r.y > 66:
+            mark(s, m, r, i, turns, t)
 
 
 def dial(s, m, t):
@@ -258,7 +261,7 @@ def dial(s, m, t):
     circle(s, INK, DIAL, 62)
     circle(s, '#4b3a4e', DIAL, 58)
     if turning:  # the turns that were just worked out
-        need = 10 if m.step > CRANK else 8
+        need = m.lathe(m.step > CRANK).need
         turns, angle = [1]*need, m.age/90
     else:
         need, turns = m.job.need, laid(m)
@@ -266,9 +269,10 @@ def dial(s, m, t):
     for i in range(max(need, len(turns))):
         at = dial_point(i, need)
         lit = i >= len(turns) and blink(m, t)
-        circle(s, INK, at, 11)
-        circle(s, COLORS[turns[i]] if i < len(turns) else GOLD if lit else '#272039', at, 8)
-        circle(s, IVORY, at, 8, 1)
+        r = 8 if need <= 12 else 6
+        circle(s, INK, at, r+3)
+        circle(s, COLORS[turns[i]] if i < len(turns) else GOLD if lit else '#272039', at, r)
+        circle(s, IVORY, at, r, 1)
         if not turning and extra(m, i):
             cross(s, *at, 6)
     tip = x+28*sin(angle), y-28*cos(angle)
@@ -393,7 +397,7 @@ def status(m):
         return 'The wheel winds in the rope!'
     if m.phase == 'lathe':
         return 'Round it goes! The crank is done.' if m.step > CRANK else 'The first cut is made!'
-    return GOALS[m.step]
+    return ''
 
 
 pointers = pile_pointers
@@ -416,18 +420,20 @@ def alert(m):
 def mill_overlay(s, g, button):
     m = g.mill
     t = 0 if g.reduced else m.now
-    frame(s, g, m, button, 'Bridge', TITLES[m.step], ACTIONS[m.step],
+    title = TITLES[m.step].format(m.job.need if m.job else '')
+    frame(s, g, m, button, 'Bridge', title, ACTIONS[m.step],
           not m.job or bool(m.placed) and not m.tested, alert(m), not m.job)
     if m.step == DONE and m.phase == 'roam':
         panel(s, (672, 12, 66, 44))
         crank(s, 704, 40)
-    goal = GOALS[m.step]
+    need = m.job.need if m.job else 0
+    goal = GOALS[m.step].format(need)
     if m.job and m.job.start:
         goal = {SLUICE: 'The gate is at {}. How many more?',
                 WINCH: 'The raft is at {}. How many pulls?',
                 CRANK: '{} turns done. How many more?'}[m.step].format(m.job.start)
     if not pile_sum(s, m, goal):
-        text(s, status(m), 278, 566, 18)
+        text(s, goal if m.phase == 'roam' else status(m), 278, 566, 18)
     if not m.job and m.step < DONE:  # where this job happens
         spotlight(s, HOTSPOTS[m.step], blink(m, t))
     rects, words = pointers(m)
