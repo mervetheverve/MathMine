@@ -74,7 +74,7 @@ class HomesTests(unittest.TestCase):
                         self.assertEqual(self.m.stages[h], stage)
                 self.assertEqual((self.m.step, self.m.stock, self.m.tries), (6, 0, [0, 0]))
         self.act()
-        self.assertEqual(self.g.mode, 'boardwalk')
+        self.assertEqual(self.g.mode, 'ferry')
 
     def test_by_mouse(self):
         for h, need in ((ROPE, 4), (PIP, 3)):
@@ -181,7 +181,7 @@ class HomesTests(unittest.TestCase):
         self.assertEqual(self.g.mode, 'boardwalk')
 
     def test_labels_fit(self):
-        for label in (*ACTIONS, 'To the ramp'):
+        for label in (*ACTIONS, 'To the ferry'):
             self.assertLess(font(24).size(label)[0], ACTION.w-14, label)
 
     def test_the_carried_number_can_be_clicked_away(self):

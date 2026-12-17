@@ -1,4 +1,4 @@
-"""Every set of numbers must be playable from the mill to both homes."""
+"""Every set of numbers must be playable from the mill to the caves."""
 import os
 from pathlib import Path
 import tempfile
@@ -10,6 +10,7 @@ import pygame as pg
 
 from lantern.boardwalk import (BUNDLES, PUSHES, RAILS, STEPS, WALKWAY, bundle_rect,
                                pushes_for)
+from lantern.ferry import JOBS as FERRY, MISS as FERRY_MISS
 from lantern.homes import FULL, roof_rows, LADDERS, ROOFS, STANDING, STOCK, SUPPORTS
 from lantern.mill import JOBS, MISS
 from lantern.piles import TOP_LEVEL, Skill, harder
@@ -26,9 +27,9 @@ class NumbersTests(unittest.TestCase):
         cls.painter = Painter()
 
     def test_every_problem_is_fair(self):
-        jobs = [j for three in (*JOBS.values(), STEPS, PUSHES, WALKWAY, *ROOFS, *LADDERS)
+        jobs = [j for three in (*JOBS.values(), *FERRY.values(), STEPS, PUSHES, WALKWAY, *ROOFS, *LADDERS)
                 for j in three]
-        self.assertEqual(len(jobs), 14*VARIANTS)
+        self.assertEqual(len(jobs), 18*VARIANTS)
         for job in jobs:
             with self.subTest(job=job):
                 self.assertTrue(answers(job))
@@ -46,7 +47,7 @@ class NumbersTests(unittest.TestCase):
         problems, self.seen = 0, []
         for _ in range(60):
             m = g.sites[g.mode]
-            if g.mode == 'homes' and m.step == m.last:
+            if g.mode == 'ferry' and m.step == m.last:
                 break
             if m.job:
                 solve(g)
@@ -74,10 +75,10 @@ class NumbersTests(unittest.TestCase):
                 g, problems = self.play(variant, level)
                 self.assertEqual(g.skill.level, TOP_LEVEL)
                 self.assertGreater(sum(j.need > 10 for j in self.seen), 6)
-                self.assertEqual(g.homes.step, g.homes.last)
-                self.assertEqual(problems, 18)
-                self.assertEqual((sum(g.mill.tries), g.boardwalk.tries, g.homes.tries),
-                                 (0, 0, [0, 0]))
+                self.assertEqual((g.homes.step, g.ferry.step), (g.homes.last, g.ferry.last))
+                self.assertEqual(problems, 22)
+                self.assertEqual((sum(g.mill.tries), g.boardwalk.tries, g.homes.tries,
+                                  sum(g.ferry.tries)), (0, 0, [0, 0], 0))
 
     def test_replay_changes_the_numbers_and_saves_them(self):
         with tempfile.TemporaryDirectory() as root:
@@ -95,7 +96,8 @@ class NumbersTests(unittest.TestCase):
         for variant in range(VARIANTS):
             g = Scene()
             g.use_numbers(variant)
-            for site, steps in ((g.mill, MISS), (g.boardwalk, (1, 2))):
+            for site, steps in ((g.mill, MISS), (g.boardwalk, (1, 2)),
+                                (g.ferry, FERRY_MISS)):
                 for site.step in steps:
                     self.assertLess(site.rack_rect(3).right, 430)
             for g.homes.target in (0, 1):
@@ -106,7 +108,7 @@ class NumbersTests(unittest.TestCase):
     def test_harder_problems_are_fair(self):
         for level in range(1, TOP_LEVEL+1):
             for variant in range(VARIANTS):
-                for order in range(11):
+                for order in range(15):
                     for job in (JOBS[0][0], STEPS[0]):
                         for most in (16, 12):
                             new = harder(job, level, order, variant, most)

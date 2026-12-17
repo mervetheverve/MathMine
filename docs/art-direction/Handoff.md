@@ -1,5 +1,22 @@
 # MathMine · Visual production handoff
 
+## 17 December 2026 | 14 | The ferry works in simple shapes, so World 1 is complete
+
+**What is playable.** The homes now lead to the ferry, and the ferry reaches the caves. World 1 has 22 problems from the mill onward. Gabe plays the ferry once before its art starts.
+
+**Where to work.** Edit [ferry_art.py](../../lantern/ferry_art.py). Leave `ferry.py` alone: it owns steps, saves, positions and timing.
+
+| Beat | Drawn by | State to read |
+|---|---|---|
+| `ferry.hull_patch`, then the slide into the water | `hull`, `cradle` | `m.boat`, phases `leak` and `launch` |
+| `ferry.rudder_fit` | `rudder`, `blade` | phases `wobble` and `hang` |
+| `ferry.line_thread` | `haul_line` | `ring_point(i, need)`, phase `slack` |
+| `ferry.board` | `crew`, `people` | phase `board`, `m.pos` |
+| `ferry.haul_upstream` | `hull`, `way` | `m.trip` (0 dock, 1 caves), phases `drift` and `haul` |
+| `scene.cave_flashes` | `caves` | `m.step == DONE` |
+
+**Counts change.** Boards, pegs, rings and pulls all come from the job. `ferry.part_stand` is not used, because the helpers bring each part when it is needed.
+
 ## 17 December 2026 | 13 | The crank has a job at the mill
 
 **What changed.** Gabe could see no reason to untie the raft or make a crank. Now the house parts on the raft are too heavy to carry, and the hoist beside it has an empty crank socket. The child makes the crank, it fits the hoist, and turning it lifts the parts onto the cart. Untying is no longer a step, so skip `raft.unlash` and `mill.crank_handover` in the animation list. This replaces the lathe row in entry 12. The route still has 18 problems.

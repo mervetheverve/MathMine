@@ -216,7 +216,7 @@ class Homes(Piles):
     def work(self, g):
         self.facing = 2
         if self.step == self.last:
-            self.leave(g)
+            g.sites['ferry'].enter(g)
         elif self.stage == SUPPORTS:
             if not self.carry:
                 self.ask_for_hint()

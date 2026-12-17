@@ -10,6 +10,7 @@ from .kingdom import Court
 from .mill import Mill
 from .boardwalk import Boardwalk
 from .homes import Homes
+from .ferry import Ferry
 from .piles import Skill
 from .site import VARIANTS, whole
 
@@ -79,7 +80,9 @@ class Scene:
         self.mill = Mill()
         self.boardwalk = Boardwalk()
         self.homes = Homes()
-        self.sites = {s.name: s for s in (self.mill, self.boardwalk, self.homes)}
+        self.ferry = Ferry()
+        self.sites = {s.name: s for s in (self.mill, self.boardwalk, self.homes,
+                                           self.ferry)}
         self.use_numbers(self.variant)
         self.stage = 0
         self.cell = self.origin = (4, 10)

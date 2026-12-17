@@ -400,9 +400,9 @@ def shed(s, m, t):
     box(s, INK, (706, 318, 70, 12), 2)
 
 
-def millwright(s, t):
+def millwright(s, t, at=(778, 424)):
     """Placeholder badger in a red apron, holding a wrench."""
-    x, y = 778, 424
+    x, y = at
     up = round(sin(t/430))
     ellipse(s, '#4f8038', (x-22, y-7, 44, 12))
     box(s, INK, (x-17, y-48-up, 34, 48), 10)

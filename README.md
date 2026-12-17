@@ -1,6 +1,6 @@
 # MathMine
 
-**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 13](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge through the old mill, the high boardwalk and the two homes. Everything after the bridge uses simple placeholder shapes. The ferry that ends World 1 is not built yet. The other builds below are earlier prototypes.
+**Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 14](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge to the caves: the old mill, the high boardwalk, the two homes and the river ferry. Everything after the bridge uses simple placeholder shapes. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
 
@@ -51,6 +51,10 @@ From the finished mill, go on to the landing. The houses are too high to reach. 
 ## Two homes
 
 Finish either house first. Click a house or press Tab to switch. Work out how many supports are missing, take that many from the pile, or press the number, and set them. The house leans if there are too few. Cover the roof with shingles, find the ladder's missing rungs, then walk the family in. Their window lights up and their workshop opens.
+
+## The river ferry
+
+With both families home, go on to the ferry. Patch the hole in its hull, peg the rudder so it can steer, and thread the rope maker's line through the rings along the bank. Then the millwright climbs aboard with the crank, and you work out how many pulls reach the caves. Too few and the river takes the ferry back. Two lanterns answer from the cave, and World 1 is finished.
 
 ## Design and production
 

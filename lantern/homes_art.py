@@ -263,7 +263,7 @@ def status(m):
     if m.phase == 'home':
         return 'Home again!'
     if m.step == m.last:
-        return 'Both families are home! Look, the workshops are open.'
+        return 'Both families are home! Now they can fix the ferry.'
     if m.stage == SUPPORTS:
         if m.carry:
             return f'{name} needs {FULL[m.target]} in all.'
@@ -304,7 +304,7 @@ def homes_overlay(s, g, button):
         ready = m.carry > 0 and not m.carry_tested
     else:
         ready = not m.job or bool(m.placed) and not m.tested
-    title, action = 'Bring both families home', 'To the ramp' if done else ACTIONS[m.stage]
+    title, action = 'Bring both families home', 'To the ferry' if done else ACTIONS[m.stage]
     if m.job:
         what = 'roof' if m.stage == ROOF else 'ladder'
         title = f'This {what} needs {m.job.need} {m.job.parts()}'
