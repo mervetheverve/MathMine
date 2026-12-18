@@ -95,7 +95,9 @@ class Ferry(Piles):
 
     def job_at(self, step):
         key, order, most = GROWS[step]
-        return self.pick(key, JOBS[step][self.variant], order, most)
+        earlier = [k for k in GROWS if GROWS[k][1] < order]
+        before = self.job_at(max(earlier, key=lambda k: GROWS[k][1])) if earlier else None
+        return self.pick(key, JOBS[step][self.variant], order, most, before)
 
     def missed(self):
         super().missed()

@@ -83,22 +83,27 @@ def rack_for(keep, near, need, turn):
     return tuple(rack[turn:]+rack[:turn])
 
 
-def harder(job, level, order, variant, most):
+def harder(job, level, order, variant, most, avoid=None):
     """The same kind of job with bigger piles. order tells the problems apart.
 
     The child always joins two piles, as at level 0, and the piles never shrink
     as the level rises. When some are already in, those stay and the two piles
     add on top (the audit found levels 1 to 3 had turned into one-pile picks).
     """
-    room = most-min(job.start, 1)  # a problem with a start keeps at least one in
-    for lv in range(level, 0, -1):
-        facts = [f for f in FACTS[lv] if sum(f) <= room and (job.start or sum(f) >= job.need)]
+    # Keep the start as it is, so the targets differ from problem to problem. Squeezing
+    # the start instead once made every problem 2 + ? + ? = 16.
+    for start in dict.fromkeys((job.start, min(job.start, 2), min(job.start, 1))):
+        for lv in range(level, 0, -1):
+            facts = [f for f in FACTS[lv]
+                     if start+sum(f) <= most and (job.start or sum(f) >= job.need)
+                     and (start, start+sum(f)) != avoid]  # never the sum just before
+            if facts:
+                break
         if facts:
             break
     else:
         return job
     a, b = facts[(order+variant*3) % len(facts)]
-    start = min(job.start, most-a-b) if job.start else 0
     return Job(start+a+b, rack_for((a, b), (b+1, a-1, a+1, b-1), start+a+b, order+variant),
                job.part, start)
 
@@ -150,10 +155,12 @@ class Piles(Site):
         self.skill = Skill()  # the scene shares one between its sites
         self.levels = {}      # level each problem was first shown at, so it never changes
 
-    def pick(self, key, job, order, most=16):
-        """The job at the level this problem was met at."""
+    def pick(self, key, job, order, most=16, before=None):
+        """The job at the level this problem was met at, never the same sum as the one before."""
         level = self.levels.setdefault(key, self.skill.level)
-        job = harder(job, level, order, self.variant, most) if level else job
+        if level:
+            job = harder(job, level, order, self.variant, most,
+                         (before.start, before.need) if before else None)
         return spread(job, order+self.variant*7, self.rack_room) if job else job
 
     def restore_levels(self, data):

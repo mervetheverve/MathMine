@@ -73,5 +73,22 @@ class EverySumShows(unittest.TestCase):
                     self.assertGreaterEqual(hoist_rect(need-1, need).y, 60)
 
 
+    def test_no_problem_repeats_the_one_before(self):
+        """Gabe got 2 + ? + ? = 16 three times running at the mill."""
+        from importlib import import_module
+        for site in ('mill', 'ferry'):
+            grows = import_module(f'lantern.{site}').GROWS
+            for level in range(TOP_LEVEL+1):
+                for variant in range(3):
+                    g = Scene()
+                    g.restore(BASE | dict(site=site, variant=variant, skill=dict(level=level),
+                                          mill=dict(step=7), homes=dict(stages=[3, 3])))
+                    m = g.sites[site]
+                    sums = [(m.job_at(k).start, m.job_at(k).need)
+                            for k in sorted(grows, key=lambda k: grows[k][1])]
+                    with self.subTest(site=site, level=level, variant=variant):
+                        self.assertFalse([a for a, b in zip(sums, sums[1:]) if a == b], sums)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -124,7 +124,9 @@ class Mill(Piles):
         if step not in GROWS:
             return spread(job, step+self.variant*7, self.rack_room)
         key, order, most = GROWS[step]
-        return self.pick(key, job, order, most)
+        earlier = [k for k in GROWS if GROWS[k][1] < order]
+        before = self.job_at(max(earlier, key=lambda k: GROWS[k][1])) if earlier else None
+        return self.pick(key, job, order, most, before)
 
     def missed(self):
         super().missed()
