@@ -83,6 +83,19 @@ def harder(job, level, order, variant, most):
     return Job(a+b, rack_for((a, b), (b+1, a-1, a+1, b-1), a+b, order+variant), job.part)
 
 
+def spread(job, seed):
+    """Two more piles that do not fit, one small and one big, so the child has to think.
+
+    Gabe found the piles on offer always added up to the answer.
+    """
+    rack = list(job.rack)
+    for half in ((1, 2, 3, 4), (5, 6, 7, 8, 9), range(1, 10), range(1, 10)):
+        free = [n for n in half if n not in rack]
+        if free and len(rack) < 6:
+            rack.insert((seed*3+len(rack)) % (len(rack)+1), free[seed % len(free)])
+    return Job(job.need, tuple(rack), job.part, job.start)
+
+
 def chip_rect(i, start=0):
     """The chosen numbers in the bottom bar."""
     return pg.Rect((324 if start else 298)+i*48, 551, 36, 30)
@@ -103,7 +116,8 @@ class Piles(Site):
     def pick(self, key, job, order, most=16):
         """The job at the level this problem was met at."""
         level = self.levels.setdefault(key, self.skill.level)
-        return harder(job, level, order, self.variant, most) if level else job
+        job = harder(job, level, order, self.variant, most) if level else job
+        return spread(job, order+self.variant*7) if job else job
 
     def restore_levels(self, data):
         levels = data.get('levels', {})
@@ -153,7 +167,7 @@ class Piles(Site):
     @property
     def unit(self):
         """Width of one part. Big piles squeeze up to fit."""
-        return min(15, (self.rack_room-64)/sum(self.job.rack))
+        return min(15, (self.rack_room-18*len(self.job.rack))/sum(self.job.rack))
 
     def rack_rect(self, i):
         """Parts lie side by side, so a pile's width is its quantity."""

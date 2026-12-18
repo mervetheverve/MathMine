@@ -6,7 +6,7 @@ there already, so the child works out how many are missing.
 """
 from math import pi, sin
 import pygame as pg
-from .piles import Job, Piles, rack_for
+from .piles import Job, Piles, rack_for, spread
 from .site import whole
 
 RAILS, PIP, ROPE, DONE = range(4)
@@ -109,8 +109,8 @@ class Boardwalk(Piles):
             return self.steps if self.step == PIP else self.pick(
                 'walkway', WALKWAY[self.variant], 6)
         if self.step == PIP and not self.pushed:  # one push for each step
-            return pushes_for(self.steps.need, self.variant) if self.levels['steps'] else (
-                PUSHES[self.variant])
+            return spread(pushes_for(self.steps.need, self.variant) if self.levels['steps'] else
+                          PUSHES[self.variant], 6+self.variant*7)
 
     @property
     def steps(self):

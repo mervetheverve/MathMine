@@ -164,14 +164,15 @@ class MillTests(unittest.TestCase):
     def test_parts_can_be_taken_back(self):
         self.jump(PADDLES)
         self.put(4, 4)
-        self.assertEqual(self.m.placed, [1, 3])
+        first = self.m.placed[:1]
+        self.assertEqual([self.m.job.rack[i] for i in self.m.placed], [4, 4])
         self.put(4)
-        self.assertEqual(self.m.placed, [1])
-        self.put(9)
-        self.assertEqual(self.m.placed, [1])
+        self.assertEqual(self.m.placed, first)
+        self.put(next(n for n in range(1, 10) if n not in self.m.job.rack))
+        self.assertEqual(self.m.placed, first)
         self.jump(CHANNEL)
         self.put(2)
-        click(self.g, (183, 166))
+        click(self.g, (183, 142))
         self.assertEqual(self.m.placed, [])
 
     def test_numbers_and_placed_parts_can_be_clicked_away(self):
@@ -193,7 +194,7 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.groups, [5])
         click(self.g, slot_point(6))  # an empty slot shows the paddles again
         self.assertEqual(self.m.groups, [5])
-        self.assertEqual(len(pointers(self.m)[0]), 3)
+        self.assertEqual(len(pointers(self.m)[0]), len(self.m.job.rack)-1)
         self.tick(4000)
         self.assertEqual(self.m.tries, [0]*7)  # and is never a test
 

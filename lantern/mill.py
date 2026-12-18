@@ -4,7 +4,7 @@ State and clock only. Every quantity is a pile of real parts.
 """
 from math import cos, hypot, pi, sin
 import pygame as pg
-from .piles import Job, Piles
+from .piles import Job, Piles, spread
 from .site import whole
 
 (CHANNEL, PADDLES, TOWLINE, SLUICE, WINCH, CRANK, HOIST, DONE) = range(8)
@@ -36,7 +36,7 @@ MISS = {CHANNEL: 'spill', PADDLES: 'loose', TOWLINE: 'snap', WINCH: 'drift', SLU
 SPOTS = ((128, 424), (470, 424), (565, 424), (128, 424), (580, 424), (728, 424), (728, 424),
          (728, 424))
 # What the beetle lands on when the child is stuck.
-CAUSES = ((280, 150), (405, 190), (560, 390), (146, 140), (545, 330), (735, 300), (700, 385),
+CAUSES = ((280, 126), (405, 190), (560, 390), (146, 116), (545, 330), (735, 300), (700, 385),
           (700, 385))
 ACTIONS = ('Open the sluice', 'Fasten paddles', 'Tie the rope', 'Open the sluice',
            'Pull the winch', 'Make a crank', 'Turn the crank', 'To the landing')
@@ -54,7 +54,7 @@ RESULTS = (('flow', 'wood'), ('seat', 'wood'), ('reseat', 'wood'), ('start', 'ch
            ('tow', 'select'), ('lathe', 'wood'), ('load', 'wood'))
 SECTION = 46                        # length of one board in the channel, from x = 160
 WHEEL, RADIUS = (405, 268), 84
-GATE = pg.Rect(128, 118, 34, 162)
+GATE = pg.Rect(128, 94, 34, 186)
 HOTSPOTS = (GATE, pg.Rect(318, 180, 174, 174), pg.Rect(535, 225, 100, 200), GATE,
             pg.Rect(520, 300, 52, 78), pg.Rect(680, 160, 120, 190), pg.Rect(608, 296, 110, 184),
             pg.Rect(0, 0, 0, 0))
@@ -62,7 +62,7 @@ LANDING = 150, 600  # where the raft starts and where it lands
 DIAL = 741, 262
 RISE = 132  # how far the hoist lifts
 CART = 93/RISE  # height of the cart on the bank
-KNOTS = (705, 440), (606, 276)  # the snapped rope ran from the pulley to the winch
+KNOTS = (650, 440), (606, 276)  # the snapped rope ran from the pulley to the winch
 
 
 def slot_point(i, angle=0):
@@ -122,7 +122,7 @@ class Mill(Piles):
     def job_at(self, step):
         job = JOBS[step][self.variant]
         if step not in GROWS:
-            return job
+            return spread(job, step+self.variant*7)
         key, order, most = GROWS[step]
         return self.pick(key, job, order, most)
 
@@ -210,7 +210,7 @@ class Mill(Piles):
                          if rect(i, need).collidepoint(p)), None)
         if self.step == CHANNEL:
             i = int((x-160)//SECTION)
-            return i if 140 <= y <= 192 and 0 <= i < max(5, self.total) else None
+            return i if 116 <= y <= 168 and 0 <= i < max(5, self.total) else None
         need = self.job.need
 
         def distance(i):

@@ -1,5 +1,15 @@
 # MathMine · Visual production handoff
 
+## 17 December 2026 | 15 | A mill wheel that could really turn, sums on every problem, wider piles
+
+**Why.** Gabe saw that the water fell straight onto the top of the wheel, which can't turn it, and that the channel's posts ran through the wheel. He also found the cart push gave no equation, and that the piles on offer always added up to the answer.
+
+**Mill layout (keep it physical).** The channel now runs above the paddles. Its posts stand left of the wheel, and a mast with two stays holds up the far end. A fixed spout (`SPOUT` in `mill_art.py`) carries the water past the top of the wheel, so it pours onto the far side. Those paddles fill and drop, so the wheel turns clockwise, the way `m.angle` grows. A chain from the axle drives the small gear, so no shaft crosses the paddles. Any redraw must keep water landing on the downward side and nothing passing through the wheel.
+
+**Sums.** Every problem shows its sum in the bottom bar from the start: `? + ? = 10`, or `4 + ? = 10` when some are already in. The ramp's steps are numbered while the pushes are chosen.
+
+**Piles.** `spread()` in `piles.py` adds a small and a big pile that do not fit, so every rack has six piles. Racks are wider, so pile art must still read at the narrow size (`m.unit` can drop to about 6 px a part).
+
 ## 17 December 2026 | 14 | The ferry works in simple shapes, so World 1 is complete
 
 **What is playable.** The homes now lead to the ferry, and the ferry reaches the caves. World 1 has 22 problems from the mill onward. Gabe plays the ferry once before its art starts.

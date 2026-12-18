@@ -13,8 +13,8 @@ from .mill import (ACTIONS, CHANNEL, CRANK, DIAL, DONE, GOALS, HOIST, HOTSPOTS, 
 from .site_art import (COLORS, FOAM, SHADES, WATER, actors, blink, cross, extra, frame, guide, laid,
                        pile_alert, pile_pointers, pile_sum, rack, river, sky, spotlight)
 
-SMALL, LARGE = (526, 268), (588, 268)
-PULLEY = (705, 440)
+SMALL, LARGE = (530, 268), (588, 268)  # clear of the paddles
+PULLEY = KNOTS[0]
 
 
 def backdrop(s, t):
@@ -52,47 +52,65 @@ def falling(s, x, top, bottom, t):
         circle(s, FOAM, (x+4+(i-2)*9*a, bottom-14*sin(pi*a)), 3)
 
 
+SPOUT = 390, 452  # the fixed lip that carries the water past the top of the wheel
+MAST = 298        # holds up the far end on stays, clear of the paddles
+
+
 def channel(s, m, t):
+    """The channel runs above the paddles and pours past the top of the wheel.
+
+    Water landing on the far side fills those paddles, so they drop and the wheel turns.
+    Every post stands clear of the wheel. Ropes from a mast hold up the far end.
+    """
     # Intake box, gate and its long handle.
-    timber(s, 86, 164, 74, 16)
-    box(s, INK, (140, 118, 20, 60), 3)
+    timber(s, 86, 140, 74, 16)
+    box(s, INK, (140, 94, 20, 60), 3)
     lift = 20 if m.wet else 0
     if m.phase == 'stick':  # rises as far as it was turned, then drops
         lift = round(20*min(1, m.total/m.job.need)*max(0, sin(pi*min(1, m.age/TIMES['stick']))))
-    box(s, '#8f8ca6', (143, 140-lift, 14, 34), 2)
-    line(s, BROWN, (150, 178), (150, 280), 4)
+    box(s, '#8f8ca6', (143, 116-lift, 14, 34), 2)
+    line(s, BROWN, (150, 154), (150, 280), 4)
     box(s, GOLD, (142, 274, 16, 8), 3)
+    for x in (183, 229, 275):
+        line(s, BROWN, (x, 156), (x, 284), 4)
+    line(s, INK, (MAST, 70), (MAST, 286), 8)
+    line(s, '#8c5a34', (MAST, 72), (MAST, 285), 4)
+    for x in (360, SPOUT[1]-6):  # the stays
+        line(s, '#e8d9b0', (MAST, 74), (x, 130), 2)
     boards = laid(m) if m.step == CHANNEL else [1, 1, 1, 2, 2]
+    full = len(boards) >= 5 and not (m.step == CHANNEL and m.phase == 'spill')
     for i in range(5):
         x = 160+46*i
-        line(s, BROWN, (x+23, 180), (x+23, 284), 4)
         if i >= len(boards):
             if blink(m, t):
-                box(s, GOLD, (x+2, 162, 42, 17), 3)
+                box(s, GOLD, (x+2, 138, 42, 17), 3)
             for a in range(0, 44, 11):
-                box(s, IVORY, (x+a+2, 162, 6, 3))
-                box(s, IVORY, (x+a+2, 176, 6, 3))
+                box(s, IVORY, (x+a+2, 138, 6, 3))
+                box(s, IVORY, (x+a+2, 152, 6, 3))
+    # The spout was never washed away.
+    box(s, INK, (SPOUT[0]-2, 138, SPOUT[1]-SPOUT[0]+4, 18), 3)
+    box(s, '#a86a3a', (SPOUT[0], 141, SPOUT[1]-SPOUT[0], 12), 2)
     if m.wet:
         # The front of the water runs along the channel to the first gap.
         p = min(1, m.age/500) if m.phase in ('spill', 'flow', 'start') else 1
-        end = 160+46*len(boards)
+        end = SPOUT[1] if full else 160+46*min(5, len(boards))
         front = 92+(end-92)*p
-        box(s, WATER, (92, 154, front-92, 11))
+        box(s, WATER, (92, 130, front-92, 11))
         for x in range(96, int(front)-12, 22):
-            box(s, FOAM, (x+int(t*.08) % 12, 157, 8, 2))
+            box(s, FOAM, (x+int(t*.08) % 12, 133, 8, 2))
         if p == 1:
-            falling(s, end+2, 156, 300 if m.phase == 'spill' else 190, t)
+            falling(s, end+2, 132, 205 if full else 300, t)
     for i, shade in enumerate(boards):
         x = 160+46*i
         over = m.step == CHANNEL and extra(m, i)
-        trough(s, x, 152, 0 if over else shade)
+        trough(s, x, 128, 0 if over else shade)
         if over:  # these carried the water past the wheel
-            cross(s, x+23, 166)
+            cross(s, x+23, 142)
     if m.step == CHANNEL:
-        # The water has to land here.
-        y = 122+round(3*sin(t/300))
-        polygon(s, INK, [(380, y-14), (410, y-14), (395, y+9)])
-        polygon(s, GOLD, [(385, y-11), (405, y-11), (395, y+4)])
+        # The water has to land here, on the far side of the top.
+        y = 98+round(3*sin(t/300))
+        polygon(s, INK, [(SPOUT[1]-12, y-14), (SPOUT[1]+18, y-14), (SPOUT[1]+3, y+9)])
+        polygon(s, GOLD, [(SPOUT[1]-7, y-11), (SPOUT[1]+13, y-11), (SPOUT[1]+3, y+4)])
 
 
 def paddle(s, angle, shade):
@@ -148,17 +166,34 @@ def wheel(s, m, t):
         box(s, GOLD if m.phase == 'loose' else '#f5ae51', (px-9, 380, 18, 14), 2)
         if extra(m, i):
             cross(s, px, 387, 6)
-    circle(s, INK, WHEEL, 12)
-    circle(s, GOLD, WHEEL, 8)
+    # Paddles on the far side catch the water, so they are heavier going down.
+    if m.speed:
+        for i in range(len(fitted)):
+            a = angle+i*tau/8
+            if cos(a) > .3 and sin(a) < .8:
+                circle(s, WATER, (round(x+(RADIUS+2)*cos(a)), round(y+(RADIUS+2)*sin(a))-4), 5)
+
+
+def chain(s, m):
+    """From a sprocket on the wheel's axle to the small gear, on the near side."""
+    (ax, ay), (bx, by) = WHEEL, SMALL
+    for dy in (-12, 12):
+        line(s, INK, (ax, ay+dy), (bx, by+dy*.7), 5)
+        line(s, '#8f8ca6', (ax, ay+dy), (bx, by+dy*.7), 2)
+    for k in range(6):
+        p = (k/6+m.angle*.15) % 1
+        circle(s, LIGHT, (round(ax+(bx-ax)*p), ay-12+round(3.6*p)), 2)
+    circle(s, INK, WHEEL, 14)
+    circle(s, GOLD, WHEEL, 10)
+    circle(s, INK, SMALL, 9)
+    circle(s, '#e0a94d', SMALL, 6)
 
 
 def winch(s, m):
-    line(s, INK, WHEEL, SMALL, 10)
-    line(s, '#8f8ca6', WHEEL, SMALL, 5)
     line(s, INK, LARGE, (LARGE[0], 372), 14)
     line(s, '#8c5a34', LARGE, (LARGE[0], 372), 8)
     gear(s, LARGE, 40, 16, -m.angle/2, '#c0883f')
-    gear(s, SMALL, 19, 8, m.angle, '#e0a94d')
+    gear(s, SMALL, 15, 7, m.angle, '#e0a94d')
     # The rope drum only turns while the winch is pulling.
     circle(s, INK, LARGE, 24)
     circle(s, '#6f4a31', LARGE, 21)
@@ -351,7 +386,7 @@ def hoist(s, m, t):
 
 def cart(s, m):
     """Rolls up while the raft comes in."""
-    x = 637+170*(1-m.tow) if m.phase != 'drift' else 900
+    x = 637+170*max(0, 1-m.age/900) if m.step == CRANK and m.phase == 'roam' else 637
     line(s, INK, (x+30, 410), (x+44, 394), 5)
     box(s, INK, (x-34, 404, 68, 16), 4)
     box(s, '#a86a3a', (x-31, 407, 62, 10), 3)
@@ -424,10 +459,11 @@ def draw(s, g, painter):
     falls(s, t)
     shed(s, m, t)
     winch(s, m)
-    if m.step > WINCH:
+    if m.step > WINCH and m.phase not in ('tow', 'drift'):  # it comes once the rope is off
         cart(s, m)
     hoist(s, m, t)
     wheel(s, m, t)
+    chain(s, m)
     channel(s, m, t)
     rack(s, m, part(m))
     raft(s, m, t)

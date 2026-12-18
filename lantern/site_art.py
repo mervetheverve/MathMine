@@ -178,8 +178,11 @@ def pile_alert(m):
 
 
 def pile_sum(s, m, goal):
-    """The sum so far, in the bottom bar. False if there is nothing to show yet."""
-    if not m.choosing or not m.placed and not m.job.start:
+    """The sum so far, in the bottom bar, from the very start. False if there is no problem.
+
+    Gabe could not tell what to add when the bar showed only words.
+    """
+    if not m.choosing:
         return False
     if m.tested:
         goal = 'Click a number to take it back.' if m.total > m.job.need else 'Add or swap a pile.'
@@ -197,7 +200,8 @@ def pile_sum(s, m, goal):
         x = r.right
     # The total appears only after a test, so adding stays the child's job.
     if not m.placed:
-        text(s, f'?  =  {m.job.need}', x+36, 565, 20, GOLD)
+        words = f'?  =  {m.job.need}' if m.job.start else f'?  +  ?  =  {m.job.need}'
+        text(s, words, x+font(20).size(words)[0]//2+(12 if m.job.start else 0), 565, 20, GOLD)
     elif m.tested:
         text(s, f'= {m.total}', x+23, 565, 20, GOLD)
     return True

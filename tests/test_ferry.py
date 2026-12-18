@@ -158,7 +158,7 @@ class FerryTests(unittest.TestCase):
                             (HAUL, pull_rect)):
             self.jump(step)
             rects, words = pointers(self.m)
-            self.assertEqual(len(rects), 4)
+            self.assertEqual(len(rects), len(self.m.job.rack))
             click(self.g, rects[0].center)
             self.assertEqual(self.m.placed, [0])
             at = place(self.m.job.start, self.m.job.need)

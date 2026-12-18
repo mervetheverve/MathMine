@@ -129,10 +129,14 @@ def ramp(s, m, t):
             polygon(s, GOLD if blink(m, t) else '#b86f3d' if pushing else '#33507a',
                     [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)])
             polygon(s, IVORY, [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)], 2)
+            if pushing and m.choosing:
+                text(s, i+1, round(x+w/2), round((y+ny)/2-6), 14, INK)
             continue
         polygon(s, INK, [(x, y-20), (x+w, ny-20), (x+w, ny+9), (x, y+9)])
         polygon(s, COLORS[steps[i]],
                 [(x+2, y-18), (x+w-1, ny-18), (x+w-1, ny+6), (x+2, y+6)])
+        if pushing and m.choosing:  # number the steps, so the pushes can be counted
+            text(s, i+1, round(x+w/2), round((y+ny)/2-6), 14, IVORY, True)
         if m.step == PIP and extra(m, i):
             cross(s, x+w/2, (y+ny)/2-6, 7)
     for r, dy in ((0, 8), (1, -20)):
@@ -289,6 +293,7 @@ def boardwalk_overlay(s, g, button):
     goal = f'{m.job.start} {m.job.parts()} are in. How many more?' if m.job else ''
     if m.job and m.step == PIP and m.laid:
         title, action = 'Push the cart to the top', 'Push the cart'
+        goal = 'One push moves the cart one step.'
     frame(s, g, m, button, 'Mill', title, action, ready, alert(m), m.step != RAILS and not m.job)
     if m.step == RAILS and any(m.rails) and m.phase in ('roam', 'tilt'):
         text(s, status(m), 150, 566, 15)
