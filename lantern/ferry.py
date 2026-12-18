@@ -28,7 +28,7 @@ SPOTS = (270, 424), (270, 424), (190, 424)
 CAUSES = (410, 350), (410, 380), (440, 385), (600, 420), (740, 330)
 HOTSPOTS = {HULL: pg.Rect(294, 350, 232, 76), RUDDER: pg.Rect(290, 350, 300, 76),
             LINE: pg.Rect(200, 380, 500, 54), HAUL: pg.Rect(60, 440, 620, 98)}
-ACTIONS = ('Launch the ferry', 'Fit the rudder', 'Tie the line', 'Pull the line', 'Back home')
+ACTIONS = ('Launch the ferry', 'Fit the rudder', 'Tie the line', 'Pull the line', 'Into the caves')
 TITLES = ('Patch the hole in the ferry', 'Fit a rudder so it can steer',
           'Run the line up to the caves', 'Pull the ferry to the caves', 'World 1 is finished!')
 GOALS = ('The hole needs {} boards.', 'The rudder needs {} pegs.',
@@ -162,8 +162,8 @@ class Ferry(Piles):
 
     def work(self, g):
         self.facing = 0 if self.aboard else 2
-        if self.step == DONE:
-            self.leave(g)
+        if self.step == DONE:  # World 2 starts at the cave mouth
+            g.sites['caverns'].enter(g)
         elif self.fits(g, MISS[self.step]):
             self.clear()
             self.finish(g, *RESULTS[self.step])

@@ -11,6 +11,7 @@ from .mill import Mill
 from .boardwalk import Boardwalk
 from .homes import Homes
 from .ferry import Ferry
+from .caverns import Caverns
 from .piles import Skill
 from .site import VARIANTS, whole
 
@@ -52,7 +53,8 @@ class Scene:
         self.muted = self.reduced = self.save_error = False
         self.now = 0
         self.variant = 0
-        self.skill = Skill()
+        self.skill = Skill()      # addition, World 1
+        self.skills = dict(add=self.skill, sub=Skill())  # each operation starts easy
         self.reset()
         if path and path.exists():
             try:
@@ -81,8 +83,9 @@ class Scene:
         self.boardwalk = Boardwalk()
         self.homes = Homes()
         self.ferry = Ferry()
+        self.caverns = Caverns()
         self.sites = {s.name: s for s in (self.mill, self.boardwalk, self.homes,
-                                           self.ferry)}
+                                           self.ferry, self.caverns)}
         self.use_numbers(self.variant)
         self.stage = 0
         self.cell = self.origin = (4, 10)
@@ -111,11 +114,13 @@ class Scene:
     def use_numbers(self, variant):
         self.variant = variant
         for site in self.sites.values():
-            site.variant, site.skill = variant, self.skill
+            site.variant = variant
+            site.skill = self.skills['sub' if site.name == 'caverns' else 'add']
 
     def new_numbers(self):
         """Pick a different set of numbers for a new game."""
-        self.skill.ease()
+        for skill in self.skills.values():
+            skill.ease()
         self.use_numbers((self.variant+random.randrange(1, VARIANTS)) % VARIANTS)
 
     def restore(self, data):
@@ -155,7 +160,11 @@ class Scene:
         if not whole(data.get('variant', 0), VARIANTS):
             raise ValueError
         self.use_numbers(data.get('variant', 0))
-        self.skill.restore(data.get('skill', {}))
+        self.skill.restore(data.get('skill', {}))  # older saves had only addition
+        skills = data.get('skills', {})
+        if not isinstance(skills, dict):
+            raise ValueError
+        self.skills['sub'].restore(skills.get('sub', {}))
         for name, site in self.sites.items():
             site.restore(data.get(name, {}))
         if self.crossed and data.get('site') in self.sites:
@@ -167,7 +176,7 @@ class Scene:
 
     def reached(self, site):
         """Every place before this one is finished, so the player could really be here."""
-        order = ('mill', 'boardwalk', 'homes', 'ferry')
+        order = ('mill', 'boardwalk', 'homes', 'ferry', 'caverns')
         return all(self.sites[s].step == self.sites[s].last for s in order[:order.index(site)])
 
     def save(self):
@@ -176,7 +185,8 @@ class Scene:
         data = dict(splits=self.splits, bag=self.bag, flag=self.flag, crossed=self.crossed,
                     kingdom=self.court.record(),
                     site=self.place if self.place in self.sites else '',
-                    variant=self.variant, skill=self.skill.record(), misses=self.misses, pending_split=self.pending_split,
+                    variant=self.variant, skill=self.skill.record(),
+                    skills=dict(sub=self.skills['sub'].record()), misses=self.misses, pending_split=self.pending_split,
                     muted=self.muted, reduced=self.reduced,
                     choosing=self.stage == 3 and (self.mode in ('build', 'flag')
                              or self.mode == 'pause' and self.previous in ('build', 'flag')))

@@ -85,7 +85,7 @@ class FerryTests(unittest.TestCase):
         self.assertEqual((self.m.step, self.m.tries), (DONE, [0]*4))
         self.assertEqual(round(self.m.boat[0]), CAVES)
         self.act()
-        self.assertEqual(self.g.mode, 'homes')
+        self.assertEqual(self.g.mode, 'caverns')  # World 2 starts at the cave mouth
 
     def test_whole_trip_by_mouse(self):
         for step in range(DONE):

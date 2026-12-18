@@ -324,9 +324,9 @@ class Painter:
             self.court.draw(s,g,self)
             return
         if g.place in g.sites:
-            from . import boardwalk_art, ferry_art, homes_art, mill_art
-            dict(mill=mill_art, boardwalk=boardwalk_art,
-                 homes=homes_art, ferry=ferry_art)[g.place].draw(s,g,self)
+            from . import boardwalk_art, caverns_art, ferry_art, homes_art, mill_art
+            dict(mill=mill_art, boardwalk=boardwalk_art, homes=homes_art, ferry=ferry_art,
+                 caverns=caverns_art)[g.place].draw(s,g,self)
             return
         t = 0 if g.reduced else g.now
         self.landscape(s,t)
