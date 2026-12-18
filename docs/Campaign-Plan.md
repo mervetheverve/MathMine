@@ -1,5 +1,7 @@
 # MathMine | The night the river rose
 
+> **Worlds 2 to 4 are now designed in [Worlds-2-4-Logic-Design.md](Worlds-2-4-Logic-Design.md), the single source of truth.** Where this plan and that file differ for Worlds 2 to 4, that file wins.
+
 **Final campaign plan · Locked 16 December 2026 · Draft 2**
 
 This is the campaign route for the Lantern build. It replaces Draft 1 and folds in two reviews: the chain critique and the code review notes in [the updated audit](audit-2026-12-16/MathMine-Audit.md#follow-up-review--lantern-crossing-kingdom--classic-status-16-december-2026). [Decisions from review](#decisions-from-review) lists what changed and why. The current crossing and courtyard remain playable prototypes. World names are working titles.

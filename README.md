@@ -1,5 +1,7 @@
 # MathMine
 
+**Single source of truth for Worlds 2 to 4:** [docs/Worlds-2-4-Logic-Design.md](docs/Worlds-2-4-Logic-Design.md). Everyone builds and draws from it and changes it first if something must change (Gabe, 18 December 2026).
+
 **Campaign plan locked.** Read [the four-world rescue plan](docs/Campaign-Plan.md) (Draft 2) and [handoff entry 15](docs/art-direction/Handoff.md) before designing more levels or animation. World 1 is playable from the bridge to the caves: the old mill, the high boardwalk, the two homes and the river ferry. Everything after the bridge uses simple placeholder shapes. The other builds below are earlier prototypes.
 
 ## Install on another Windows PC
