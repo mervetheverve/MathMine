@@ -103,8 +103,11 @@ class Ferry(Piles):
         super().missed()
         self.tries[self.step] += 1
 
+    def unopened(self):
+        return [GROWS[s][0] for s in GROWS if s > self.step or s == self.step and self.untouched]
+
     def record(self):
-        return dict(step=self.step, placed=self.placed, tries=self.tries, levels=self.levels)
+        return dict(step=self.step, placed=self.placed, tries=self.tries, levels=self.levels, last_try=self.last_try)
 
     def restore(self, data):
         super().restore(data)

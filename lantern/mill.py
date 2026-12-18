@@ -128,13 +128,16 @@ class Mill(Piles):
         before = self.job_at(max(earlier, key=lambda k: GROWS[k][1])) if earlier else None
         return self.pick(key, job, order, most, before)
 
+    def unopened(self):
+        return [GROWS[s][0] for s in GROWS if s > self.step or s == self.step and self.untouched]
+
     def missed(self):
         super().missed()
         self.tries[list(MISS).index(self.step)] += 1
 
     def record(self):
         return dict(step=self.step, placed=self.placed, tries=self.tries,
-                    levels=self.levels)
+                    levels=self.levels, last_try=self.last_try)
 
     def restore(self, data):
         super().restore(data)

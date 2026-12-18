@@ -11,7 +11,7 @@ from lantern.art import font
 from lantern.play import Painter, Scene, overlay
 from lantern.piles import TOP_LEVEL
 
-BASE = dict(bag=[], splits=[1, 1, 2], crossed=True)
+BASE = dict(bag=[], splits=[1, 1, 2], crossed=True, boardwalk=dict(step=3, rails=[[0, 2], [1, 3]]))
 RAILS = dict(rails=[[0, 2], [1, 3]])
 PLACES = [('mill', dict(step=s)) for s in range(7)] + [
     ('boardwalk', RAILS | dict(step=1)), ('boardwalk', RAILS | dict(step=1, laid=True)),

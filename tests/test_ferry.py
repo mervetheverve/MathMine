@@ -21,6 +21,7 @@ from lantern.site_art import ALERT
 from solve import answers, solve
 
 HOME = dict(bag=[], splits=[1, 1, 2], crossed=True, mill=dict(step=7), site='ferry',
+            boardwalk=dict(step=3, rails=[[0, 2], [1, 3]]),
             homes=dict(stages=[3, 3]))
 
 

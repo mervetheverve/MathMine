@@ -166,8 +166,12 @@ def pile_pointers(m):
     rects = [m.rack_rect(i) for i in range(len(m.job.rack)) if (i in m.placed) == over]
     if over:
         return rects, 'Click one to take it back'
-    if m.tested and rects:
-        return rects, 'Add one of these'
+    if m.tested:
+        # Point only at piles that can still lead to the answer (engine review P0).
+        helpful = m.helpful()
+        if helpful:
+            return [m.rack_rect(i) for i in helpful], 'Add one of these'
+        return [m.rack_rect(i) for i in m.placed], 'Swap one of these'
     return rects, f'Click the {m.job.parts()}'
 
 

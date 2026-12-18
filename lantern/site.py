@@ -143,7 +143,7 @@ class Site:
             self.visit()
         elif k == pg.K_b:
             self.leave(g)
-        else:
+        elif not self.working:  # the answer is fixed once the button is pressed
             self.choose_key(g, k)
 
     def click(self, g, p):
@@ -156,6 +156,8 @@ class Site:
             self.leave(g)
         elif ACTION.collidepoint(p):
             self.visit()
+        elif self.working:  # on the way to test what was chosen: no changes now
+            return
         elif not self.choose_click(g, p) and p[1] < 538:
             self.destination, self.working = self.ground(*p), False
 

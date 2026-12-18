@@ -99,9 +99,13 @@ class Boardwalk(Piles):
         self.cart = CART_START
         self.rolling = False
 
+    def unopened(self):
+        return [k for k, s in (('steps', PIP), ('walkway', ROPE))
+                if self.step < s or self.step == s and not self.laid and self.untouched]
+
     def record(self):
         return dict(step=self.step, rails=self.rails, tries=self.tries, placed=self.placed,
-                    laid=self.laid, pushed=self.pushed, levels=self.levels)
+                    laid=self.laid, pushed=self.pushed, levels=self.levels, last_try=self.last_try)
 
     @property
     def job(self):

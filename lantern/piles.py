@@ -153,15 +153,34 @@ class Piles(Site):
         self.placed = []      # pile numbers, in the order they were chosen
         self.last_try = None
         self.skill = Skill()  # the scene shares one between its sites
-        self.levels = {}      # level each problem was first shown at, so it never changes
+        self.levels = {}      # level each problem was first worked on at, so it never changes
+        self.opening = False  # only working on a problem may set its level
 
     def pick(self, key, job, order, most=16, before=None):
         """The job at the level this problem was met at, never the same sum as the one before."""
-        level = self.levels.setdefault(key, self.skill.level)
+        # Loading a save or drawing a later step must not fix a level (engine review P0).
+        level = (self.levels.setdefault if self.opening else self.levels.get)(key, self.skill.level)
         if level:
             job = harder(job, level, order, self.variant, most,
                          (before.start, before.need) if before else None)
         return spread(job, order+self.variant*7, self.rack_room) if job else job
+
+    def open_problem(self):
+        """The child has started on the problem in front of them: fix its level now."""
+        self.opening = True
+        try:
+            return self.job
+        finally:
+            self.opening = False
+
+    def unopened(self):
+        """Keys of problems not started yet. Older saves fixed their levels too early."""
+        return ()
+
+    @property
+    def untouched(self):
+        """Nothing has been tried on the problem in front of the child yet."""
+        return not self.placed and self.last_try is None
 
     def restore_levels(self, data):
         levels = data.get('levels', {})
@@ -169,6 +188,10 @@ class Piles(Site):
                 whole(v, TOP_LEVEL+1) for v in levels.values()):
             raise ValueError
         self.levels = levels.copy()
+
+    def forget_unopened(self):
+        for key in self.unopened():
+            self.levels.pop(key, None)
 
     @property
     def problem(self):
@@ -185,11 +208,16 @@ class Piles(Site):
 
     def restore_piles(self, data):
         placed = data.get('placed', [])
+        last = data.get('last_try')
         piles = len(self.job.rack) if self.job else 0
         if not isinstance(placed, list) or not all(whole(n, piles) for n in placed) or len(
                 set(placed)) != len(placed):
             raise ValueError
-        self.placed = placed.copy()
+        if last is not None and (not isinstance(last, list) or not all(
+                whole(n, piles) for n in last) or last != sorted(set(last))):
+            raise ValueError
+        self.placed, self.last_try = placed.copy(), last  # a reload never counts a miss twice
+        self.forget_unopened()
 
     @property
     def groups(self):
@@ -232,10 +260,23 @@ class Piles(Site):
     def clear(self):
         self.placed, self.last_try = [], None
 
+    def helpful(self):
+        """Unused piles that can be part of a right answer together with the ones chosen."""
+        free = [i for i in range(len(self.job.rack)) if i not in self.placed]
+        short = self.job.need-self.total
+
+        def sums(piles):
+            made = {0}
+            for i in piles:
+                made |= {n+self.job.rack[i] for n in made}
+            return made
+        return [i for i in free if short-self.job.rack[i] in sums(j for j in free if j != i)]
+
     def toggle(self, g, i):
         """Put a pile in place or take it back. This is never a mistake."""
         if self.phase != 'roam' or not self.job:
             return
+        self.open_problem()
         if i in self.placed:
             self.placed.remove(i)
         else:
@@ -245,6 +286,7 @@ class Piles(Site):
 
     def fits(self, g, miss):
         """Test the piles. A wrong try plays the miss phase and changes nothing else."""
+        self.open_problem()
         if not self.placed:
             self.ask_for_hint()
         elif self.total != self.job.need:

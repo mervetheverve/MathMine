@@ -99,9 +99,14 @@ class Homes(Piles):
         self.leading = False
         self.families = list(WAITING)
 
+    def unopened(self):
+        return [f'{k}{h}' for h in (PIP, ROPE) for k, s in (('roof', ROOF), ('ladder', FAMILY))
+                if self.stages[h] < s or self.stages[h] == s and (h != self.target or self.untouched)
+                and not (s == FAMILY and self.laid[h])]
+
     def record(self):
         return dict(stages=self.stages, target=self.target, tries=self.tries,
-                    placed=self.placed, laid=self.laid, levels=self.levels)
+                    placed=self.placed, laid=self.laid, levels=self.levels, last_try=self.last_try)
 
     @property
     def job(self):

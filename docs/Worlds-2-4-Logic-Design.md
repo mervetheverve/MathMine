@@ -6,6 +6,8 @@
 
 **References:** [Campaign Plan](Campaign-Plan.md) · [Audit & World 1 Review](audit-2026-12-16/MathMine-Audit.md) · [Visual Production Handoff](art-direction/Handoff.md)
 
+**Before starting World 2**, read the [engine review](#engine-review-before-world-2) for five reproducible World 1 issues and a proposed smaller first milestone.
+
 ## Purpose & Agent Boundaries
 
 This document specifies the shared engine primitives, operation-native math manipulatives, task graphs, scaling rules, layout contracts, and state-to-art interfaces for **World 2 (Crystal Caverns)**, **World 3 (The Sky Islands)**, and **World 4 (Dragon Mountain)**.
@@ -23,10 +25,63 @@ These come from Gabe's playtests of World 1 and override anything below that dis
 1. **Every distance and repeated action is a problem.** Docking pulls, stair climbs, lift rides, glider flights, escort walks and crank turns are sums in the world's operation. "Play between problems" is the physical payoff after a sum, never a free walk or flight with no math. Aim for 8 to 10 problems per world.
 2. **Physically possible machines.** Each action has one visible reason, and failures look like the real thing would. Nothing passes through moving parts.
 3. **Pick a number first, then see it happen.** In every manipulative the child chooses numbers (piles or chips), and the scene acts only when the button is pressed. Remaining amounts are never left visible to count down to while choosing. Totals show only after a test.
-4. **Numbers vary.** No quantity is fixed by the story. Each playthrough picks its amounts from the variant and level, and carries them consistently from world to world (the stones, boxes and rooms that World 2 produces are the ones World 3 and 4 use).
+4. **Numbers vary.** No quantity is fixed by the story, with one exception Gabe approved on 18 December 2026: the **three castle windows, three nursery rooms and six crested boxes** stay the same every game as story landmarks. Everything else (stones per box, heater quotas, every operand) varies. Each playthrough picks its amounts from the variant and level, and carries them consistently from world to world (the stones, boxes and rooms that World 2 produces are the ones World 3 and 4 use).
 5. **No one-click answers, never easier at higher levels, no repeat of the sum just before** (as in World 1's `harder()`).
 6. **Every problem shows its equation from the start**, in the world's own symbol. A new symbol (×, ÷) is introduced in words first ("2 rows of 5") and appears beside a number only once it has been taught.
 7. **The place that needs something blinks; every wrong try gets a red banner and a mark on the scene.**
+
+---
+
+## Engine review before World 2
+
+**17 December 2026 · Reviewed `b3d38ab` · Recommendations for Gabe.** The approved rules above stand. My recommendation is to hold full-world production. First make a child's answer mean the same thing before and after a restart, then prove the engine on one cave gate. Keep the existing movement, hints, physical consequences and atomic file replacement. A new engine or a conversion of every World 1 site would add work without proving the next puzzle is fun.
+
+### What the current game teaches us
+
+The mill's best moment is a failed test. With two boards in a five-board channel, the water misses the wheel and the banner says “3 boards too short!” The child can see why. Keep that pairing. The weakness comes **before** the test. Selecting 2 and 3 already fills every gap. A child can watch for the last blinking space to disappear. Selecting all six piles sends the channel off the right edge and removes the written goal from the bottom bar. Keep the target visible, put tentative choices in the tray, and show excess parts in a bounded overflow area after Test.
+
+The [full-route test](../tests/test_numbers.py) counts 22 problems after the bridge. Eighteen use the same pile picker. The two rail equations share one submission. For the next worlds, count **one independent prediction per Test**, regardless of taps, rows, animations or retries. Give each machine a different decision. Changing the artwork on eight versions of “how many do I remove?” will repeat the mill's weakest feature.
+
+### Fix these in World 1 first
+
+**Done 18 December 2026** (Gabe approved): all five are fixed, with one regression test each in `tests/test_engine_review.py`.
+
+The existing 125 tests passed at review start. I also drove the crossing through the ferry with temporary saves in all three variants, inspected rendered frames and compared uninterrupted and resumed play. These are reproducible engine findings. The pacing recommendation still needs a child playtest.
+
+| Priority | Reproduction and observed result | Regression test to require |
+|---|---|---|
+| P0 · First exposure | Restart on entering the mill, then solve everything correctly. The first ferry hull needs **9, 9, 9** boards by variant instead of **16, 15, 14** without restart. Addition reaches level 3 either way. [Scene.restore](../lantern/scene.py) restores every site. [Piles.restore_piles](../lantern/piles.py) reads the unseen job and `pick()` freezes level 0. Drawing also writes levels through that getter. | Only opening a playable problem may assign it. Compare the full sequence of prompts, choices and levels with reloads at every boundary. Assert that drawing zero, one or many frames leaves the saved state identical. |
+| P0 · Retry | At level 2, variant 0, submit 2 for the five-board channel. Reload, submit the unchanged 2, then correct it. The level falls to 1. The selection and miss survive, but `last_try` does not. | Persist the last graded answer in a canonical form. An unchanged retry restores the explanation and counts once, even after reload or switching tasks. Two different misses on this problem still lower the level once on solve. |
+| P0 · Commit | From the initial mill position press 2, Space, then 3 before arrival. The five-board task passes on the first try. [Site.travel](../lantern/site.py) grades the later selection when the hero arrives. | Capture the task and choice on Test. Ignore edits and repeated Test until the result, or explicitly cancel without grading. Verify mouse, keyboard, pause and reduced motion all produce one identical outcome. |
+| P0 · Impossible hint | In variant 0, test 1 + 3 for five boards. The banner correctly reports one missing. [The guide](../lantern/site_art.py) says “Add one of these” and highlights 2, 4, 6 and 7. Every one overshoots. | Check whether any combination of unused piles can fill the gap. If none can, prompt “Swap a pile” and indicate how to undo. Check every partial selection for a valid next move without revealing the answer. |
+| P1 · Route | A synthetic checkpoint with a completed crossing, `site="ferry"` and untouched mill and homes opens the ferry. Normal forward play did not cause this. | Apply the same prerequisites on entry and restore. Migrate known older saves first. Preserve the original if a checkpoint is inconsistent. Never infer rescued people from the current screen. |
+
+**Why the art boundary matters.** In the in-progress art pass reviewed the same day, [towline](../lantern/mill_art.py) called `job_at(TOWLINE)` while drawing the first channel. After two correct answers the rope target was **7, 7, 7** with rendering and **9, 10, 9** without it. Both runs earned level 1. Draw a generic broken rope until the task opens. Fix the shared getter too, so the next artist cannot accidentally change the math.
+
+### Smallest shared engine worth building
+
+1. **Open once.** Give each question a stable ID such as `caverns.gate.divert`. Save its operation, level, operands, unknown, choice order and draft. A display string or a whole Python `Job` is a fragile key. Keep the last presented equation per operation so branch order, replay and reload have explicit tests. Returning to an open problem must preserve it.
+2. **Grade once.** One code path owns the submitted choice, miss history, help used, skill update and completed flag. Save the result before the payoff. Reload into a stable result or the next open task. Animation callbacks never grant progress. The beetle pointing to the machine is free. If a worked example reveals the answer, let the rescue stand and check independent understanding on a fresh problem before advancing difficulty.
+3. **Draw from state.** [Scene](../lantern/scene.py), [Painter](../lantern/art.py) and [overlay](../lantern/play.py) each have a site list. Validate all three together. Keep shared characters and props in a common art module. Importing a character from another level can break startup when that level changes. Smoke-test entry, pause, wrong answer, success, return and resume for each site with both motion settings.
+4. **Keep branching small.** Use prerequisite sets, explicit completion and one selected task. Test both house orders and a mid-task switch. Reject unknown IDs, cycles, unreachable tasks and a locked active task. A finished site has no active puzzle. Defer refactoring linear sites until a second use case needs it.
+
+### Decide before producing levels or art
+
+| Design conflict | Recommended resolution |
+|---|---|
+| Rule 3 versus live previews in §§1, 3 and 4 | At every level show countable starting objects, the goal and an editable choice. At beginner levels offer grouping marks or a separate practice tray. Only Test changes the machine. A wrong test shows both quantities until the next edit. Keep the goal visible alongside the result. |
+| Rule 5 versus number chips and larger answers | A direct prediction followed by Test is valid. A single pile that completes a composition is a shortcut. Support 0 and multi-digit answers by mouse and keyboard, including 10, 12 and 25. Test clear, undo and out-of-range input. A key limited to 1–9 cannot express the largest wing. |
+| Rule 4 versus fixed cargo and three skyline windows (**decided 18 Dec: windows, rooms and boxes stay fixed; see rule 4**) | Choose quantities once per run. With one pair per room, `boxes = eggs = 2 × rooms` and `stones = boxes × stones_per_box`. Derive heater quotas, escort tasks, art and completion from them. Later skill changes cannot resize the shipment. Rule 4 currently requires the skyline and room count to vary together. Keeping three rooms and six boxes would require Gabe's approval for an exception. |
+| Rule 5 versus the level 3 cave examples | Pump and lift both specify `16 − ? = 7`. Give each task alternate facts and compare against the actual preceding prompt, including travel. Define difficulty by the operation, such as crossing ten in subtraction, and test every variant. A bigger starting number alone is insufficient. |
+| Rule 1 versus travel and completion | The cave table has three builds plus three named measured actions, leaving two decisions short of eight. Sky's diagram calls flights free while its table grades gusts. The mountain's escorts have no miss behavior. List each independent question, prerequisite, wrong result and saved payoff before drawing. Count a flight once, then let the child steer it without another quiz. |
+
+### First playtest and stop condition
+
+After the World 1 fixes and the opening in §4b, start with **the overflow gate** in simple shapes when authorized. Keep `10 − ? = 4` on screen. Try 5 and show five streams diverted, four driving the wheel and one spilling. Try 7 and show only three reaching it. Try 6 and expose the shelf. The boat still needs mooring, so the gate cannot also award the mooring task.
+
+Then reuse the same controls for a transfer question at the mooring. For example, “Nine rope marks are out. Reel in five. How many stay out?” This asks for the remainder instead of the amount removed. The rope moves only after Test. It is the second decision in the route, not an extra exit quiz.
+
+**Proceed to the rest of the caves when** the five regression checks above pass, both questions survive a restart before and after Test, and each child can locate the problem, predict a change, recover from a miss and explain the second result in words or by pointing without adult coaching. Record where help was needed. If they watch for a highlight or guess until the machine moves, revise the interaction before adding tasks.
 
 ---
 
@@ -193,6 +248,8 @@ World 4 pays off the three dark castle windows. World 1 must show them: add the 
 
 ### Shared Invariant Gate (Before Art Chat Starts on Any World)
 
+> **Test discovery issue.** The repository runs `python -B -m unittest discover -s tests -v`. Name the runnable suite `test_world_invariants.py` so discovery includes it. The proposed `world_invariants.py` can hold helpers. Check that the new test names appear in the output.
+
 Every new world must pass a headless invariant suite (`tests/world_invariants.py`) exercising all `(variant, level)` combinations before art commissioning begins:
 
 1. **No single-click shortcuts:** Multi-part composition problems assert no single choice equals the full target.
@@ -202,6 +259,8 @@ Every new world must pass a headless invariant suite (`tests/world_invariants.py
 5. **Branching, isolation, & resume safety:** Missing twice on Task A then solving Task B on try 1 increments `streak` cleanly; solving World 1 at Level 3 leaves `skills['sub'].level == 0`; playing every valid task ordering (both pilot orders in World 3, all room orders in World 4) with mid-task and mid-animation reloads produces zero duplicated supplies or lost passengers/eggs.
 
 ### Recommended Implementation Sequence
+
+> **Review recommendation for Milestone 1.** Split it at the [first playtest](#first-playtest-and-stop-condition). Start with the five World 1 regression cases, then the gate and mooring when authorized. Hold the full cave build and art handoff until the two questions work.
 
 1. **Milestone 1 (Shared Primitives + World 2):** Implement `lantern/skill.py`, `lantern/tasks.py`, `lantern/takeaway.py`, `lantern/caverns.py`, `lantern/caverns_art.py` (simple shapes), `Scene` world-routing integration, and `tests/world_invariants.py` + `tests/test_caverns.py`. Playtest Crystal Caverns, then hand off `caverns_art.py` to the art chat.
 2. **Milestone 2 (World 3):** Implement `lantern/arrays.py`, `lantern/sky.py`, `lantern/sky_art.py` (simple shapes), and `tests/test_sky.py`. Playtest both pilot rescue orders and hover/cargo physics, then hand off `sky_art.py` to the art chat.

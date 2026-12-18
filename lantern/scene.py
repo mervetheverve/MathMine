@@ -159,9 +159,16 @@ class Scene:
         for name, site in self.sites.items():
             site.restore(data.get(name, {}))
         if self.crossed and data.get('site') in self.sites:
+            if not self.reached(data['site']):  # a save must not skip unfinished places
+                raise ValueError
             self.mode = data['site']
         elif self.demo and data.get('at_castle'):
             self.mode = 'kingdom'  # the courtyard is now only a demo
+
+    def reached(self, site):
+        """Every place before this one is finished, so the player could really be here."""
+        order = ('mill', 'boardwalk', 'homes', 'ferry')
+        return all(self.sites[s].step == self.sites[s].last for s in order[:order.index(site)])
 
     def save(self):
         if not self.path:
