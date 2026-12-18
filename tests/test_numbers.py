@@ -39,7 +39,7 @@ class NumbersTests(unittest.TestCase):
             self.assertEqual((sum(row), len(set(row))), (20, 4))
             self.assertLess(bundle_rect(3, BUNDLES.index(row)).right, 430)
         for row in STANDING:
-            self.assertEqual(sum(FULL)-sum(row), STOCK)
+            self.assertEqual(sum(FULL)-sum(row)+2, STOCK)
 
     def play(self, variant, level=0):
         g = Scene()
@@ -113,16 +113,31 @@ class NumbersTests(unittest.TestCase):
                         for most in (16, 12):
                             new = harder(job, level, order, variant, most)
                             with self.subTest(new=new, level=level):
-                                self.assertEqual(len(answers(new)[0]), 1 if job.start else 2)
+                                # Always two piles to join, as at level 0 (the audit's P0).
+                                self.assertEqual(len(answers(new)[0]), 2)
+                                self.assertGreaterEqual(new.need-new.start, 9)
                                 self.assertEqual((len(set(new.rack)), bool(new.start)),
                                                  (4, bool(job.start)))
                                 self.assertTrue(all(1 <= n <= 9 for n in new.rack))
                                 self.assertLessEqual(new.need, most)
-                                self.assertEqual(new.need > 10, level > 1)
+                                if not job.start:
+                                    self.assertEqual(new.need > 10, level > 1)
+                                    self.assertGreaterEqual(new.need, job.need)  # never easier
         for need in range(9, 17):
             self.assertEqual(sum(roof_rows(need)), need)
             for variant in range(VARIANTS):
                 self.assertEqual(len(answers(pushes_for(need, variant))[0]), 2)
+
+    def test_misses_stay_with_their_problem(self):
+        """Two misses on one house, then the other house right first time, keeps the level."""
+        skill = Skill()
+        skill.level = 2
+        skill.slip('pip')
+        skill.slip('pip')
+        skill.solved('treehouse')
+        self.assertEqual(skill.level, 2)
+        skill.solved('pip')
+        self.assertEqual(skill.level, 1)
 
     def test_sums_grow_when_right_and_shrink_when_stuck(self):
         skill = Skill()

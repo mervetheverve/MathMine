@@ -72,7 +72,7 @@ class HomesTests(unittest.TestCase):
                         solve(self.g)
                         self.act()
                         self.assertEqual(self.m.stages[h], stage)
-                self.assertEqual((self.m.step, self.m.stock, self.m.tries), (6, 0, [0, 0]))
+                self.assertEqual((self.m.step, self.m.stock, self.m.tries), (6, STOCK-7, [0, 0]))
         self.act()
         self.assertEqual(self.g.mode, 'ferry')
 
@@ -114,14 +114,17 @@ class HomesTests(unittest.TestCase):
 
     def test_taking_and_returning_supports(self):
         keydown(self.g, pg.K_5)
-        click(self.g, support_rect(0).center)
-        self.assertEqual(self.m.carry, 4)
+        click(self.g, support_rect(3).center)  # the one clicked and those after it go back
+        self.assertEqual(self.m.carry, 3)
+        click(self.g, support_rect(5).center)  # up to the one clicked
+        self.assertEqual(self.m.carry, 6)
         keydown(self.g, pg.K_BACKSPACE)
-        self.assertEqual(self.m.carry, 3)
-        keydown(self.g, pg.K_9)  # more than there are
-        self.assertEqual(self.m.carry, 3)
+        self.assertEqual(self.m.carry, 5)
+        click(self.g, support_rect(2).center)
+        self.assertEqual(self.m.carry, 2)
+        keydown(self.g, pg.K_3)
         self.act()
-        self.assertEqual((self.m.stages, self.m.stock), ([ROOF, SUPPORTS], 4))
+        self.assertEqual((self.m.stages, self.m.stock), ([ROOF, SUPPORTS], STOCK-3))
 
     def test_family_follows_and_waits_if_left(self):
         self.m.stages, self.m.step, self.m.laid = [FAMILY, SUPPORTS], 2, [True, False]

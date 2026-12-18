@@ -294,8 +294,11 @@ def boardwalk_overlay(s, g, button):
     if m.job and m.step == PIP and m.laid:
         title, action = 'Push the cart to the top', 'Push the cart'
         goal = 'One push moves the cart one step.'
-    frame(s, g, m, button, 'Mill', title, action, ready, alert(m), m.step != RAILS and not m.job)
-    if m.step == RAILS and any(m.rails) and m.phase in ('roam', 'tilt'):
+    words = alert(m)
+    if m.job and m.step == PIP and m.laid and m.tested and m.total > m.job.need:
+        words = f'{m.total-m.job.need} too many! The cart hit the top and rolled back.'
+    frame(s, g, m, button, 'Mill', title, action, ready, words, m.step != RAILS and not m.job)
+    if m.step == RAILS and m.phase in ('roam', 'tilt'):  # the sums show before the first click
         text(s, status(m), 150, 566, 15)
         for r, y in ((1, 555), (0, 578)):
             text(s, ('Front', 'Back')[r], 322, y, 16, GOLD)
@@ -307,7 +310,7 @@ def boardwalk_overlay(s, g, button):
             if m.rails_tested:
                 text(s, f'= {m.totals[r]}', 478, y, 17, GOLD)
             elif not m.rail_groups[r]:
-                text(s, '?', 372, y, 17, GOLD)
+                text(s, f'?  +  ?  =  {LENGTH}', 400, y, 17, GOLD)
     elif not pile_sum(s, m, goal):
         text(s, status(m), 282, 566, 17)
     if m.step in (PIP, ROPE) and not m.job:

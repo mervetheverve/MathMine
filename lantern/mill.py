@@ -122,7 +122,7 @@ class Mill(Piles):
     def job_at(self, step):
         job = JOBS[step][self.variant]
         if step not in GROWS:
-            return spread(job, step+self.variant*7)
+            return spread(job, step+self.variant*7, self.rack_room)
         key, order, most = GROWS[step]
         return self.pick(key, job, order, most)
 

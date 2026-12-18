@@ -183,7 +183,7 @@ class MillTests(unittest.TestCase):
                 for i in range(size):
                     self.m.toggle(self.g, i)
                 self.act()
-                click(self.g, chip_rect(gone, self.m.job.start).center)
+                click(self.g, chip_rect(gone, self.m.job.start, len(self.m.groups)).center)
                 self.assertNotIn(gone, self.m.placed)
                 self.assertEqual(len(self.m.placed), size-1)
                 self.assertEqual(self.m.phase, 'roam')
@@ -199,7 +199,8 @@ class MillTests(unittest.TestCase):
         self.assertEqual(self.m.tries, [0]*7)  # and is never a test
 
     def test_bottom_bar_never_runs_into_the_button(self):
-        self.assertLess(chip_rect(3, 1).right+44, ACTION.x)
+        for n in range(1, 7):
+            self.assertLess(chip_rect(n-1, 1, n).right+60, ACTION.x)
 
     def test_nothing_chosen_shows_the_gap_without_a_miss(self):
         self.act()

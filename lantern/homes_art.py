@@ -323,7 +323,7 @@ def homes_overlay(s, g, button):
         if m.carry_tested or not m.carry:
             text(s, f'=  {total}', 506, 565, 22, GOLD)
     elif done or not m.job or not pile_sum(s, m, f'The roof needs {m.job.need} shingles.' if m.stage == ROOF
-                              else f'{m.job.start} rungs are in. How many more?'):
+                              else f'{m.job.start} {m.job.parts(m.job.start)} in. How many more?'):
         text(s, status(m), 278, 566, 17)
     rects, words = pointers(m)
     if rects:

@@ -24,7 +24,7 @@ PLOTS = (598, 722)                  # Pip's loft, then the rope maker's treehous
 SPOTS = ((112, 424), (PLOTS[0]-52, 262), (PLOTS[1]-52, 262), (PLOTS[1]-52, 262))
 CAUSES = ((340, 320), (PLOTS[0], 200), (PLOTS[1], 200), (PLOTS[1], 200))
 ACTIONS = ('Fasten the rails', 'Roll the cart', 'Roll the cart', 'To the houses')
-GOALS = ('Click planks to make two rails, 10 long.',
+GOALS = ('Make two rails, each 10 long.',
          'Push the cart to the top.',
          'Walkway mended! Roll the cart across.',
          'The wood is at both houses!')
@@ -110,7 +110,7 @@ class Boardwalk(Piles):
                 'walkway', WALKWAY[self.variant], 6)
         if self.step == PIP and not self.pushed:  # one push for each step
             return spread(pushes_for(self.steps.need, self.variant) if self.levels['steps'] else
-                          PUSHES[self.variant], 6+self.variant*7)
+                          PUSHES[self.variant], 6+self.variant*7, self.rack_room)
 
     @property
     def steps(self):
@@ -278,7 +278,7 @@ class Boardwalk(Piles):
                 self.ask_for_hint()
             elif self.totals == [LENGTH, LENGTH]:
                 self.last_rails = None
-                self.skill.solved()
+                self.skill.solved(self.problem)
                 self.finish(g, 'rise', 'wood')
             else:
                 if not self.rails_tested:
@@ -320,7 +320,8 @@ class Boardwalk(Piles):
         before = self.phase
         super().update(g, dt, direction)
         if self.phase == 'slide':  # goes as far as it was pushed, then rolls back
-            reach = FOOT[0]+min(1.2, self.total/self.job.need)*(TOP[0]-FOOT[0])
+            # Too many pushes slam it into the stop at the top, and it bounces back down.
+            reach = FOOT[0]+min(1, self.total/self.job.need)*(TOP[0]-FOOT[0])
             p = max(0, sin(pi*min(1, self.age/TIMES['slide'])))
             self.cart = CART_START+(reach-CART_START)*p
             self.pos, self.facing = (self.cart-38, path(self.cart-38)), 0

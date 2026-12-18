@@ -247,7 +247,7 @@ class BoardwalkTests(unittest.TestCase):
         solve(self.g)
         self.act()
         self.assertTrue(self.m.laid and not self.m.pushed)
-        for piles, top in (((4, 3), 408), ((7, 5), 578)):
+        for piles, top in (((4, 3), 408), ((7, 5), 510)):  # too many stops at the top
             self.put(*piles)
             keydown(self.g, pg.K_SPACE)
             while self.m.phase != 'slide':

@@ -96,7 +96,7 @@ class FerryTests(unittest.TestCase):
 
     def test_the_boat_goes_as_far_as_it_is_pulled(self):
         self.jump(HAUL)
-        for piles, far in (((7, 2), .9), ((7, 4), 1.1)):
+        for piles, far in (((7, 2), .9), ((7, 4), 1)):  # too many stops at the rocks
             for n in piles:
                 keydown(self.g, pg.K_0+n)
             keydown(self.g, pg.K_SPACE)

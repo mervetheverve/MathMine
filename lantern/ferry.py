@@ -123,7 +123,7 @@ class Ferry(Piles):
     def trip(self):
         """Travel upstream from 0 (the dock) to 1 (the caves)."""
         if self.phase == 'drift':  # as far as it was pulled, then the river wins
-            far = min(1.1, self.total/self.job.need)
+            far = min(1, self.total/self.job.need)  # too many runs it onto the rocks
             return far*max(0, sin(pi*self.progress('drift')))
         return self.progress('haul') if self.step == DONE else 0.0
 

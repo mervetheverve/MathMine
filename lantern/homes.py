@@ -12,7 +12,7 @@ PIP, ROPE = range(2)
 SUPPORTS, ROOF, FAMILY, HOME = range(4)  # what a house needs next
 FULL = 5, 7
 STANDING = (2, 3), (1, 4), (3, 2)  # one row for each set of numbers, 5 in all
-STOCK = 7
+STOCK = 9  # two spare, so the second house can be given too many as well
 # Pip's house, then the treehouse. Each has one job for each set of numbers.
 ROOFS = ((Job(6, (4, 3, 2, 5), 'shingle'), Job(6, (5, 2, 3, 1), 'shingle'),
           Job(6, (3, 5, 2, 3), 'shingle')),
@@ -222,7 +222,7 @@ class Homes(Piles):
                 self.ask_for_hint()
             elif self.carry == self.missing:
                 self.carry, self.last_carry = 0, None
-                self.skill.solved()
+                self.skill.solved(self.problem)
                 self.finish(g, 'prop', 'wood')
             else:
                 if not self.carry_tested:
@@ -273,7 +273,7 @@ class Homes(Piles):
                 return True
             for i in range(self.stock):
                 if support_rect(i).inflate(8, 16).collidepoint(p):
-                    self.take(g, self.carry+(-1 if i < self.carry else 1))
+                    self.take(g, i if i < self.carry else i+1)  # up to the one clicked
                     return True
         for h in (PIP, ROPE):
             if house_rect(h).collidepoint(p) and self.stages[h] < HOME:

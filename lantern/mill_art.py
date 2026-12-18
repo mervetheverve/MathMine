@@ -256,7 +256,8 @@ def mark(s, m, r, i, marks, t, number=True):
     else:
         box(s, GOLD if blink(m, t) else '#c9b58a', r, 3)
     if number:
-        text(s, i+1, r.centerx, r.centery-1, 14, INK if i >= len(marks) else IVORY)
+        size = 14 if r.h >= 15 else max(10, r.h+2)  # stays inside short marks
+        text(s, i+1, r.centerx, r.centery-1, size, INK if i >= len(marks) else IVORY)
     if extra(m, i):
         cross(s, *r.center, 6)
 
@@ -534,6 +535,6 @@ def mill_overlay(s, g, button):
     rects, words = pointers(m)
     if rects:
         if m.step == SLUICE:  # keep the gauge clear
-            guide(s, t, rects, words, (m.rack_rect(3).right+42, 313), False)
+            guide(s, t, rects, words, (m.rack_rect(len(m.job.rack)-1).right+42, 313), False)
         else:
             guide(s, t, rects, words, (20, 246))

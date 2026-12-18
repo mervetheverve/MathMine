@@ -41,7 +41,9 @@ class EverySumShows(unittest.TestCase):
                                           homes=dict(stages=[3, 3])) | {site: data})
                     m = g.sites[site]
                     self.assertTrue(m.job)
-                    self.assertEqual(len(m.job.rack), 6)
+                    self.assertGreaterEqual(len(m.job.rack), 5)
+                    self.assertGreaterEqual(m.unit, 8)
+                    self.assertNotIn(m.job.need-m.job.start, m.job.rack)  # never a one-pile answer
                     shown.clear()
                     site_art.text = spy
                     try:
@@ -53,6 +55,22 @@ class EverySumShows(unittest.TestCase):
                     self.assertTrue(sums, shown)
                     goal = shown[shown.index(sums[0])-1-int(bool(m.job.start))]
                     self.assertLess(font(15).size(goal)[0], 280, goal)
+
+
+    def test_measuring_marks_stay_on_screen_and_readable(self):
+        from lantern.mill import HOIST, WINCH, hoist_rect
+        for level in range(TOP_LEVEL+1):
+            for variant in range(3):
+                g = Scene()
+                g.restore(BASE | dict(site='mill', variant=variant, skill=dict(level=level),
+                                      mill=dict(step=WINCH)))
+                m = g.mill
+                with self.subTest(level=level, variant=variant):
+                    self.assertGreaterEqual(m.space_rect(m.job.start-1).x, 0)
+                    self.assertLess(m.space_rect(m.job.need).right, 770)  # the first one too many
+                    need = m.job_at(HOIST).need
+                    self.assertGreaterEqual(hoist_rect(0, need).h, 8)
+                    self.assertGreaterEqual(hoist_rect(need-1, need).y, 60)
 
 
 if __name__ == '__main__':

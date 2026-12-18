@@ -32,35 +32,45 @@ class Skill:
 
     def __init__(self):
         self.level = self.streak = 0
-        self.slips = 0  # wrong tries at the current problem
+        self.misses = {}  # wrong tries at each unfinished problem
+
+    @property
+    def slips(self):
+        return sum(self.misses.values())
 
     def record(self):
-        return dict(level=self.level, streak=self.streak, slips=self.slips)
+        return dict(level=self.level, streak=self.streak, misses=self.misses.copy())
 
     def restore(self, data):
-        if not isinstance(data, dict) or not whole(data.get('level', 0), TOP_LEVEL+1) or not all(
-                whole(data.get(k, 0), 10**6) for k in ('streak', 'slips')):
+        misses = data.get('misses', {}) if isinstance(data, dict) else None
+        if not isinstance(data, dict) or not whole(data.get('level', 0), TOP_LEVEL+1) or not whole(
+                data.get('streak', 0), 10**6) or not isinstance(misses, dict) or not all(
+                isinstance(k, str) and whole(v, 10**6) for k, v in misses.items()):
             raise ValueError
-        self.level = data.get('level', 0)
-        self.streak, self.slips = data.get('streak', 0), data.get('slips', 0)
+        self.level, self.streak = data.get('level', 0), data.get('streak', 0)
+        self.misses = misses.copy()  # older saves kept one count for every problem: drop it
 
-    def slip(self):
-        self.slips += 1
+    def slip(self, problem=''):
+        self.misses[problem] = self.misses.get(problem, 0)+1
         self.streak = 0
 
-    def solved(self):
-        """Right first time makes the sums grow. Two or more misses make them shrink."""
-        if not self.slips:
+    def solved(self, problem=''):
+        """Right first time makes the sums grow. Two or more misses make them shrink.
+
+        Misses count only against the problem they were made on, so leaving one house
+        for the other cannot lower the level (an audit finding).
+        """
+        slips = self.misses.pop(problem, 0)
+        if not slips:
             self.streak += 1
             if self.streak >= STREAK:
                 self.level, self.streak = min(TOP_LEVEL, self.level+1), 0
-        elif self.slips > 1:
+        elif slips > 1:
             self.level = max(0, self.level-1)
-        self.slips = 0
 
     def ease(self):
         """A new game starts a little easier than the last one ended."""
-        self.level, self.streak, self.slips = max(0, self.level-1), 0, 0
+        self.level, self.streak, self.misses = max(0, self.level-1), 0, {}
 
 
 def rack_for(keep, near, need, turn):
@@ -74,31 +84,58 @@ def rack_for(keep, near, need, turn):
 
 
 def harder(job, level, order, variant, most):
-    """The same kind of job with bigger numbers. order tells the problems apart."""
-    facts = [f for f in FACTS[level] if sum(f) <= most] or [
-        f for f in FACTS[level-1] if sum(f) <= most]
+    """The same kind of job with bigger piles. order tells the problems apart.
+
+    The child always joins two piles, as at level 0, and the piles never shrink
+    as the level rises. When some are already in, those stay and the two piles
+    add on top (the audit found levels 1 to 3 had turned into one-pile picks).
+    """
+    room = most-min(job.start, 1)  # a problem with a start keeps at least one in
+    for lv in range(level, 0, -1):
+        facts = [f for f in FACTS[lv] if sum(f) <= room and (job.start or sum(f) >= job.need)]
+        if facts:
+            break
+    else:
+        return job
     a, b = facts[(order+variant*3) % len(facts)]
-    if job.start:
-        return Job(a+b, rack_for((b,), (b-1, b+1, b+2, b-2), a+b, order+variant), job.part, a)
-    return Job(a+b, rack_for((a, b), (b+1, a-1, a+1, b-1), a+b, order+variant), job.part)
+    start = min(job.start, most-a-b) if job.start else 0
+    return Job(start+a+b, rack_for((a, b), (b+1, a-1, a+1, b-1), start+a+b, order+variant),
+               job.part, start)
 
 
-def spread(job, seed):
-    """Two more piles that do not fit, one small and one big, so the child has to think.
+SMALLEST = 8  # px for one part in a pile, so the parts can still be counted
 
-    Gabe found the piles on offer always added up to the answer.
+
+def fit(rack, room):
+    """Rows and part width for a row of piles. Big piles go onto two rows before they squeeze."""
+    one = (room-18*len(rack))/sum(rack)
+    if one >= 12:
+        return 1, min(15, one)
+    return 2, min(15, (room-18*len(rack))/sum((n+1)//2 for n in rack))
+
+
+def spread(job, seed, room=306):
+    """Up to two more piles that do not fit, one small and one big, so the child has to think.
+
+    Gabe found the piles on offer always added up to the answer. A new pile is never
+    the whole answer by itself, and is left out if the parts would get too narrow to count.
     """
     rack = list(job.rack)
     for half in ((1, 2, 3, 4), (5, 6, 7, 8, 9), range(1, 10), range(1, 10)):
-        free = [n for n in half if n not in rack]
+        free = [n for n in half if n not in rack and n != job.need-job.start]
+        free = [n for n in free if fit(rack+[n], room)[1] >= SMALLEST]
         if free and len(rack) < 6:
             rack.insert((seed*3+len(rack)) % (len(rack)+1), free[seed % len(free)])
     return Job(job.need, tuple(rack), job.part, job.start)
 
 
-def chip_rect(i, start=0):
-    """The chosen numbers in the bottom bar."""
-    return pg.Rect((324 if start else 298)+i*48, 551, 36, 30)
+BUSY = 4  # this many chosen numbers or more take the whole bar
+
+
+def chip_rect(i, start=0, chosen=0):
+    """The chosen numbers in the bottom bar, clear of the button however many there are."""
+    left = (324 if start else 298) if chosen < BUSY else (88 if start else 40)
+    return pg.Rect(left+i*48, 551, 36, 30)
 
 
 class Piles(Site):
@@ -117,7 +154,7 @@ class Piles(Site):
         """The job at the level this problem was met at."""
         level = self.levels.setdefault(key, self.skill.level)
         job = harder(job, level, order, self.variant, most) if level else job
-        return spread(job, order+self.variant*7) if job else job
+        return spread(job, order+self.variant*7, self.rack_room) if job else job
 
     def restore_levels(self, data):
         levels = data.get('levels', {})
@@ -127,12 +164,17 @@ class Piles(Site):
         self.levels = levels.copy()
 
     @property
+    def problem(self):
+        """Names the problem being worked on, so its misses stay with it."""
+        return f"{type(self).__name__}:{self.step}:{getattr(self, 'target', '')}:{self.job}"
+
+    @property
     def job(self):
         """The Job to solve now, or None."""
 
     def missed(self):
         """Count one new wrong try."""
-        self.skill.slip()
+        self.skill.slip(self.problem)
 
     def restore_piles(self, data):
         placed = data.get('placed', [])
@@ -166,14 +208,19 @@ class Piles(Site):
 
     @property
     def unit(self):
-        """Width of one part. Big piles squeeze up to fit."""
-        return min(15, (self.rack_room-18*len(self.job.rack))/sum(self.job.rack))
+        """Width of one part. Big piles go onto two rows, then squeeze up to fit."""
+        return fit(self.job.rack, self.rack_room)[1]
+
+    @property
+    def rows(self):
+        return fit(self.job.rack, self.rack_room)[0]
 
     def rack_rect(self, i):
         """Parts lie side by side, so a pile's width is its quantity."""
         x, y = self.rack_at
-        left = x+sum(n*self.unit+18 for n in self.job.rack[:i])
-        return pg.Rect(round(left), y, round(self.job.rack[i]*self.unit)+10, 46)
+        cols = [-(-n//self.rows) for n in self.job.rack]
+        left = x+sum(n*self.unit+18 for n in cols[:i])
+        return pg.Rect(round(left), y, round(cols[i]*self.unit)+10, 46)
 
     def clear(self):
         self.placed, self.last_try = [], None
@@ -201,7 +248,7 @@ class Piles(Site):
             g.cue('miss')
             g.save()
         else:
-            self.skill.solved()
+            self.skill.solved(self.problem)
             return True
         return False
 
@@ -224,7 +271,7 @@ class Piles(Site):
         if not self.job:
             return False
         for i, pile in enumerate(self.placed):
-            if chip_rect(i, self.job.start).inflate(8, 10).collidepoint(p):
+            if chip_rect(i, self.job.start, len(self.groups)).inflate(8, 10).collidepoint(p):
                 self.toggle(g, pile)
                 return True
         for i in range(len(self.job.rack)):

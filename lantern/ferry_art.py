@@ -279,7 +279,7 @@ def alert(m):
         return f'{-gap} more {m.job.parts(-gap)} needed! Water would get in.'
     if m.step == HAUL:
         return (f"{abs(gap)} {m.job.parts(abs(gap))} too "
-                f"{'many! It missed the caves.' if gap > 0 else 'few! The river took it back.'}")
+                f"{'many! It hit the rocks.' if gap > 0 else 'few! The river took it back.'}")
     return pile_alert(m)
 
 

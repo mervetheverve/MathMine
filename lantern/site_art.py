@@ -3,7 +3,7 @@ from math import sin
 import pygame as pg
 from pygame.draw import circle, line, polygon
 from .art import GOLD, INK, IVORY, NAVY, box, font, panel, text
-from .piles import chip_rect
+from .piles import BUSY, chip_rect
 from .site import ACTION, RETURN, SITE_PAUSE
 
 WATER, FOAM = '#3fb3c9', '#b9f5ee'
@@ -134,14 +134,17 @@ def rack(s, m, icon):
         else:
             box(s, INK, r.move(0, 3), 6)
             box(s, NAVY, r, 6)
+            cols = -(-n//m.rows)
             for j in range(n):
-                x = round(r.x+5+j*m.unit)
-                if m.unit == 15:
+                x = round(r.x+5+j % cols*m.unit)
+                if m.unit == 15 and m.rows == 1:
                     icon(s, x, r.y+21, j)
                 else:
                     small = pg.Surface((14, 20), pg.SRCALPHA)
                     icon(small, 0, 0, j)
-                    s.blit(pg.transform.scale(small, (max(6, round(m.unit)-1), 20)), (x, r.y+21))
+                    tall = 20 if m.rows == 1 else 11
+                    s.blit(pg.transform.scale(small, (max(7, round(m.unit)-1), tall)),
+                           (x, r.y+21+j//cols*12 - (2 if m.rows > 1 else 0)))
         text(s, n, r.centerx, r.y+11, 17, IVORY if used else GOLD)
 
 
@@ -188,19 +191,21 @@ def pile_sum(s, m, goal):
         goal = 'Click a number to take it back.' if m.total > m.job.need else 'Add or swap a pile.'
     elif m.placed:
         goal = f'Make {m.job.need}, then press the button.'
-    text(s, goal, 152, 566, 15)
+    chosen = len(m.groups)
+    if chosen < BUSY:
+        text(s, goal, 152, 566, 15)
     if m.job.start:
-        text(s, f'{m.job.start} +', 300, 565, 20, GOLD)
+        text(s, f'{m.job.start} +', chip_rect(0, 1, chosen).x-24, 565, 20, GOLD)
     x = chip_rect(0, m.job.start).x
     for i, n in enumerate(m.groups):
-        r = chip_rect(i, m.job.start)
+        r = chip_rect(i, m.job.start, chosen)
         if i:
             text(s, '+', r.x-6, 565, 20, GOLD)
         chip(s, r, n)
         x = r.right
     # The total appears only after a test, so adding stays the child's job.
     if not m.placed:
-        words = f'?  =  {m.job.need}' if m.job.start else f'?  +  ?  =  {m.job.need}'
+        words = f'?  +  ?  =  {m.job.need}'
         text(s, words, x+font(20).size(words)[0]//2+(12 if m.job.start else 0), 565, 20, GOLD)
     elif m.tested:
         text(s, f'= {m.total}', x+23, 565, 20, GOLD)
